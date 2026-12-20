@@ -1,0 +1,19 @@
+{
+  "name": "bolid-bench",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Fits existing physics engines to the refgen reference datasets and scores them on the same metrics",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "engines/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=dot \"shared/test/*.test.mjs\" \"engines/*/test/*.test.mjs\"",
+    "bench": "node shared/src/cli.mjs"
+  }
+}

@@ -2,11 +2,15 @@
 
 A car physics engine, fitted against reference simulations.
 
-Version 0.0.1 holds the first part: **refgen**, a tool that drives reference
-vehicles through standard handling manoeuvres in
-[Project Chrono](https://projectchrono.org) (an engineering multibody
-simulator) and writes the results as datasets. The engine will be fitted to
-reproduce these datasets.
+Version 0.0.1 holds the groundwork:
+
+- **refgen**, a tool that drives reference vehicles through standard
+  handling manoeuvres in [Project Chrono](https://projectchrono.org) (an
+  engineering multibody simulator) and writes the results as datasets. The
+  engine will be fitted to reproduce these datasets.
+- **bench**, which tunes existing game physics engines (Jolt Physics first)
+  to each reference vehicle and scores them all on the same metrics: see
+  [bench/README.md](bench/README.md).
 
 ## refgen
 
@@ -68,6 +72,16 @@ cd refgen && python -m pytest -q
 ```
 
 The tests that run Chrono are skipped when PyChrono is not installed.
+
+## bench
+
+```bash
+cd bench && npm install && npm test
+```
+
+```bash
+cd bench && npm run bench -- fit --engine jolt --dataset ../datasets/reference --jobs 4
+```
 
 ## Licence
 

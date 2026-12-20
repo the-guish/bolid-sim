@@ -1,8 +1,9 @@
 # Notes for agents (bolid-sim)
 
 bolid-sim is a standalone car physics engine project under the MIT licence.
-Version 0.0.1 has only `refgen/`, the reference dataset generator (Python,
-PyChrono). See README.md and docs/datasets.md.
+Version 0.0.1 has `refgen/`, the reference dataset generator (Python,
+PyChrono), and `bench/`, which fits existing engines to its datasets and
+scores them (Node). See README.md, docs/datasets.md and bench/README.md.
 
 - **Standalone.** bolid-sim does not depend on, import from or name any
   particular game or app that may use it.
@@ -30,6 +31,14 @@ PyChrono). See README.md and docs/datasets.md.
   investigate any run whose `quality.clean` is false rather than shipping
   it. Check new channels against the kinematics they must satisfy (see
   `refgen/tests/test_chrono.py`).
+- **One folder per engine in the bench.** Everything about one engine
+  (adapter, parameter space, its dependency, its tests) lives in
+  `bench/engines/<name>/` and nowhere else. `bench/shared/` stays
+  engine-independent: it never imports or names a particular engine. Every
+  engine is held to the same `bench/shared/src/protocol.json`; never give
+  one engine its own windows, channels, weights or split.
+- **Bench results are generated, never committed** (`bench/results/`).
+  Report scores on the held-out runs, not the training runs.
 - **Checks before committing:** `cd refgen && python -m pytest -q` in the
   `bolid-refgen` conda environment (refgen/environment.yml), so the Chrono
-  tests run instead of being skipped.
+  tests run instead of being skipped; and `cd bench && npm test`.

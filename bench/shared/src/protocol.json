@@ -1,0 +1,64 @@
+{
+  "description": "How every engine is fitted and scored. Engine-independent: change it for all engines at once, never for one.",
+  "step_hz": 240,
+  "compare_every": 2,
+  "max_windows_per_stage": 36,
+  "max_eval_windows_per_scenario": 24,
+  "stages": [
+    {
+      "name": "longitudinal",
+      "scenarios": {
+        "full_throttle": { "window": 20 },
+        "coast_down": { "window": 10 },
+        "throttle_step": { "window": "whole" },
+        "straight_braking": { "window": "whole" }
+      },
+      "channels": ["vx", "ax", "pitch", "wheel_speed", "wheel_fz", "engine_rpm"]
+    },
+    {
+      "name": "steady",
+      "scenarios": {
+        "steady_circle": { "window": 3, "until": "peak_ay" },
+        "ramp_steer": { "window": 2 }
+      },
+      "channels": ["yaw_rate", "ay", "sideslip", "roll", "vx", "wheel_speed", "wheel_fz"]
+    },
+    {
+      "name": "transient",
+      "scenarios": {
+        "step_steer": { "window": 2 },
+        "frequency_sweep": { "window": 2 },
+        "sine_with_dwell": { "window": 2 },
+        "double_lane_change": { "window": 2 }
+      },
+      "channels": ["yaw_rate", "ay", "sideslip", "roll", "vx", "wheel_fz"]
+    },
+    {
+      "name": "combined",
+      "fit": false,
+      "scenarios": {
+        "brake_in_turn": { "window": 2 },
+        "lift_off_in_turn": { "window": 2 }
+      },
+      "channels": ["yaw_rate", "ay", "ax", "sideslip", "roll", "pitch", "vx", "wheel_speed", "wheel_fz"]
+    }
+  ],
+  "final": {
+    "description": "Joint pass over every parameter and every fitted stage, each stage weighing the same",
+    "budget_share": 0.4
+  },
+  "summaries": {
+    "full_throttle": "end_speed",
+    "coast_down": "speed_change",
+    "throttle_step": "speed_change",
+    "straight_braking": "distance",
+    "steady_circle": "mean_ay",
+    "ramp_steer": "peak_ay",
+    "step_steer": "end_yaw_rate",
+    "frequency_sweep": "rms_yaw_rate",
+    "sine_with_dwell": "peak_yaw_rate",
+    "double_lane_change": "peak_ay",
+    "brake_in_turn": "mean_yaw_rate",
+    "lift_off_in_turn": "mean_yaw_rate"
+  }
+}

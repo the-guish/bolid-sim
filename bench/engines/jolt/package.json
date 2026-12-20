@@ -1,0 +1,15 @@
+{
+  "name": "@bolid-bench/jolt",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Jolt Physics (JoltPhysics.js) adapter for the bolid-sim bench",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "dependencies": {
+    "@bolid-bench/shared": "0.0.1",
+    "jolt-physics": "1.1.2"
+  }
+}

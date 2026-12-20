@@ -66,7 +66,10 @@ and refreshes `results/report.md` and `results/report.json`. Options:
    windows; a stage's loss is the geometric mean over its scenarios, so each
    scenario counts by how much it improves, whatever the size of its errors.
 5. **Stages.** CMA-ES (`cmaes.mjs`, seeded) on the unit box, stage by stage:
-   longitudinal, steady cornering, transients, then a joint pass over every
+   longitudinal, steady cornering, transients. Each stage moves only its own
+   parameters but is judged on itself and every stage before it (geometric
+   mean of their losses), so a later stage cannot undo an earlier one
+   through the parameters they share. Then a joint pass over every
    parameter on the geometric mean of the stage losses, as a local
    refinement (a smaller starting step) from where the stages ended
    (`protocol.json`).

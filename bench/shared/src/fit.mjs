@@ -108,23 +108,22 @@ export async function fitVehicle({
       log(`  ${label}: ${before.toFixed(4)} -> ${Math.min(res.f, before).toFixed(4)} (${res.evals} evaluations)`);
     };
 
+    // Joint loss of some stages on their training windows: the geometric mean
+    // of the stage losses. Each stage is fitted on itself and every stage
+    // before it, so tuning a later stage cannot undo an earlier one through
+    // the parameters they share.
+    const jointLoss = (stages, specs) => (points) => Promise.all(points.map(async (u) => {
+      const vals = withUnit(values, specs, u);
+      return geomean(await Promise.all(stages.map((st) => pool.run(vals, train[st.name]).then(lossOf))));
+    }));
+
     const initial = { ...values };
-    for (const stage of fitStages) {
+    for (const [k, stage] of fitStages.entries()) {
       const specs = stageParameters(space, stage.name);
-      await optimise(stage.name, specs, (points) =>
-        Promise.all(points.map((u) => pool.run(withUnit(values, specs, u), train[stage.name]).then(lossOf))));
+      await optimise(stage.name, specs, jointLoss(fitStages.slice(0, k + 1), specs));
     }
-    {
-      const specs = stageParameters(space, 'final');
-      const all = fitStages.flatMap((s) => train[s.name]);
-      const stageOf = Object.fromEntries(all.map((i) => [i, windows[i].stage]));
-      await optimise('final', specs, (points) => Promise.all(points.map((u) =>
-        pool.run(withUnit(values, specs, u), all).then((res) => {
-          const per = {};
-          for (const r of res) (per[stageOf[r.index]] ??= []).push(r);
-          return geomean(Object.values(per).map(lossOf));
-        }))));
-    }
+    const finalSpecs = stageParameters(space, 'final');
+    await optimise('final', finalSpecs, jointLoss(fitStages, finalSpecs));
 
     const everything = windows.map((_, i) => i);
     const scoreOf = async (vals) => scoreWindows(windows, await pool.runSplit(vals, everything, true), protocol);

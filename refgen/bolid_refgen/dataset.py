@@ -109,7 +109,23 @@ def _report(progress, n, total, run_id, meta):
              f"simulated, {meta['wall_time']:.1f}s wall{warn}")
 
 
-def generate(out, catalogue_path=None, vehicle_ids=None, only=None, progress=print, jobs=1):
+def _finished(run_dir):
+    """Metadata of a run already written in full, or None."""
+    meta_path = Path(run_dir) / "run.json"
+    if not meta_path.exists():
+        return None
+    meta = json.loads(meta_path.read_text())
+    for name, digest in meta.get("files", {}).items():
+        f = Path(run_dir) / name
+        if not f.exists() or writer.sha256_file(f) != digest:
+            return None
+    return meta
+
+
+def generate(out, catalogue_path=None, vehicle_ids=None, only=None, progress=print, jobs=1,
+             resume=False):
+    """Simulate the runs and write a dataset. With `resume`, runs already
+    written in full (run.json present, files matching their hashes) are kept."""
     out = Path(out)
     catalogue_path = Path(catalogue_path or CATALOGUE_DIR / "scenarios.json")
     catalogue = scenarios.load(catalogue_path)
@@ -154,8 +170,17 @@ def generate(out, catalogue_path=None, vehicle_ids=None, only=None, progress=pri
             run_dir.mkdir(parents=True, exist_ok=True)
             jobs_list.append((vdef, run, str(run_dir), run_id))
 
+    done = {}
+    if resume:
+        for job in jobs_list:
+            meta = _finished(job[2])
+            if meta is not None:
+                done[job[3]] = meta
+    all_jobs = jobs_list
+    jobs_list = [j for j in jobs_list if j[3] not in done]
     total = len(jobs_list)
-    progress(f"{total} run(s) to simulate, {len(manifest['skipped'])} skipped")
+    progress(f"{total} run(s) to simulate, {len(done)} already done, "
+             f"{len(manifest['skipped'])} skipped")
     if jobs > 1:
         ctx = multiprocessing.get_context("spawn")
         with ctx.Pool(jobs) as pool:
@@ -171,9 +196,12 @@ def generate(out, catalogue_path=None, vehicle_ids=None, only=None, progress=pri
             _report(progress, None, total, run_id, meta)
             results.append((run_id, meta))
 
+    by_id = dict(results)
+    by_id.update(done)
     backend_info = None
     snapped = set()
-    for (vdef, run, _, _), (run_id, meta) in zip(jobs_list, results):
+    for vdef, run, _, run_id in all_jobs:
+        meta = by_id[run_id]
         vid = vdef["id"]
         backend_info = meta["backend"]
         manifest["runs"].append({

@@ -136,3 +136,26 @@ def test_generate_skips_unqualified_vehicles_and_unreachable_speeds(tmp_path, mo
     reasons = [s["reason"] for s in manifest["skipped"]]
     assert sum("above 90% of top speed" in r for r in reasons) == 4
     assert any(s.get("vehicle") == "bad" and "not qualified" in s["reason"] for s in manifest["skipped"])
+
+
+def test_resume_keeps_finished_runs(tmp_path, monkeypatch):
+    vehicles = {"toy": {"id": "toy", "backend": "toy"}}
+    monkeypatch.setattr(dataset, "load_vehicles", lambda path=None, enabled_only=False: vehicles)
+    monkeypatch.setattr(dataset, "backend_factory", lambda name: ToyBackend)
+    monkeypatch.setattr(dataset, "_qualify_one", lambda v: {
+        "vehicle": v["id"], "ok": True, "reasons": [], "mass": 1.0, "top_speed": 50.0, "load_ratio": 1.0})
+    base = scenarios.load(dataset.CATALOGUE_DIR / "scenarios.json")
+    cat = {"defaults": dict(base["defaults"], step=0.01, output_rate=20),
+           "scenarios": [s for s in base["scenarios"] if s["id"] == "coast_down"]}
+    path = tmp_path / "cat.json"
+    path.write_text(json.dumps(cat))
+    out = tmp_path / "out"
+    first = dataset.generate(out, path, progress=lambda m: None)
+    calls = []
+    real = runner.run_one
+    monkeypatch.setattr(runner, "run_one", lambda *a, **k: calls.append(a[2]) or real(*a, **k))
+    # Damage one run: only that one is simulated again.
+    (out / "runs" / "toy__coast_down__speed30" / "state.csv.gz").write_bytes(b"")
+    second = dataset.generate(out, path, progress=lambda m: None, resume=True)
+    assert [r["id"] for r in second["runs"]] == [r["id"] for r in first["runs"]]
+    assert len(calls) == 1 and "speed30" in calls[0]["run_id"]

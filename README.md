@@ -53,7 +53,8 @@ cd refgen && python -m bolid_refgen generate --out ../datasets/reference
 ```
 
 `--only <scenario or run id>` and `--vehicle <id>` (both repeatable) select
-part of the catalogue; `--jobs N` simulates N runs in parallel. Each
+part of the catalogue; `--jobs N` simulates N runs in parallel; `--resume`
+keeps the runs an interrupted generation already finished. Each
 vehicle's full catalogue (up to 45 runs) takes about an hour of computing on
 one desktop core.
 

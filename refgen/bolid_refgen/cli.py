@@ -27,6 +27,8 @@ def main(argv=None):
     gen.add_argument("--vehicle", action="append", help="vehicle id (repeatable; default: all)")
     gen.add_argument("--only", action="append",
                      help="scenario id or run id to include (repeatable; default: all)")
+    gen.add_argument("--resume", action="store_true",
+                     help="keep runs already written in full in --out")
     gen.add_argument("--jobs", type=int, default=1,
                      help="runs simulated in parallel, one process each (default: 1)")
     args = p.parse_args(argv)
@@ -56,7 +58,8 @@ def main(argv=None):
         return 0 if all(q["ok"] for q in res.values()) else 1
 
     dataset.generate(args.out, args.catalogue, args.vehicle, args.only,
-                     progress=lambda m: print(m, flush=True), jobs=args.jobs)
+                     progress=lambda m: print(m, flush=True), jobs=args.jobs,
+                     resume=args.resume)
     return 0
 
 

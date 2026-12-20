@@ -59,8 +59,9 @@ cd refgen && python -m bolid_refgen generate --out ../datasets/reference
 `--only <scenario or run id>` and `--vehicle <id>` (both repeatable) select
 part of the catalogue; `--jobs N` simulates N runs in parallel; `--resume`
 keeps the runs an interrupted generation already finished. Each
-vehicle's full catalogue (up to 45 runs) takes about an hour of computing on
-one desktop core.
+vehicle's full catalogue (up to 45 runs) takes one to three and a half hours
+of computing on one core; the whole catalogue, about 19 hours
+([docs/datasets.md](docs/datasets.md#a-full-generation)).
 
 `python -m bolid_refgen qualify` checks which vehicles are fit to make
 datasets with (`generate` does it first, for the vehicles it runs).

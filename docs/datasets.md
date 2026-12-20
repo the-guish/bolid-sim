@@ -209,3 +209,28 @@ truck), tracked vehicles (M113, Marder), and Chrono's generic test vehicles
 
 Wheelbases and tracks in `params.json` are measured from the wheel centres;
 Chrono's own figures are kept as `reported_wheelbase` and `reported_track`.
+
+## A full generation
+
+The whole catalogue for the 11 qualified vehicles (generator 0.0.1, Chrono
+10.0.0): 319 runs, 176 skipped (entry speed above 90 % of the vehicle's top
+speed), 1.5 GB, about 19 hours of computing (5.5 hours on 4 cores).
+
+| Vehicle | Runs | Clean | Not clean |
+|---|---:|---:|---|
+| `sedan` | 45 | 44 | straight braking at 35 m/s, full braking (locked wheels, spin) |
+| `audi` | 45 | 45 | |
+| `g500` | 45 | 42 | braking and lifting off in a turn at 15 m/s |
+| `uaz469`, `uazbus` | 36 each | 36 each | |
+| `duro` | 36 | 36 | |
+| `feda` | 36 | 26 | every ramp steer, three of four steady circles, three combined runs: its tyres chatter in hard cornering |
+| `nissan_patrol` | 14 | 14 | |
+| `hmmwv` | 14 | 14 | |
+| `artcar` | 7 | 7 | |
+| `gator` | 5 | 5 | |
+
+The slow vehicles (`gator` at 6 m/s, `artcar` at 14 m/s, `nissan_patrol`
+and `hmmwv` at about 19 m/s) miss most scenarios, because the catalogue's
+entry speeds are those of full-size cars. Three lift-off runs at 26 m/s
+(`duro`, `uazbus`, `feda`) end in `runup_timeout`: those vehicles cannot
+reach that speed on the 100 m circle.

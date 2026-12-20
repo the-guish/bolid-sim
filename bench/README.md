@@ -67,7 +67,9 @@ and refreshes `results/report.md` and `results/report.json`. Options:
    scenario counts by how much it improves, whatever the size of its errors.
 5. **Stages.** CMA-ES (`cmaes.mjs`, seeded) on the unit box, stage by stage:
    longitudinal, steady cornering, transients, then a joint pass over every
-   parameter on the geometric mean of the stage losses (`protocol.json`).
+   parameter on the geometric mean of the stage losses, as a local
+   refinement (a smaller starting step) from where the stages ended
+   (`protocol.json`).
 6. **Scores.** The middle run of every scenario (by run id) is never fitted:
    the scores are on those runs. The `combined` stage (braking and lifting
    off in a turn) is never fitted at all. A vehicle's score is the geometric

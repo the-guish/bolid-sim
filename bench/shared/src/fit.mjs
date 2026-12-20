@@ -98,6 +98,7 @@ export async function fitVehicle({
       const before = (await loss([specs.map((p) => toUnit(p, values[p.name]))]))[0];
       const res = await cmaes(loss, specs.map((p) => toUnit(p, values[p.name])), {
         budget: label === 'final' ? budget - stageBudget * fitStages.length : stageBudget,
+        sigma: label === 'final' ? protocol.final.sigma ?? 0.05 : protocol.stage_sigma ?? 0.2,
         seed: seed + history.length,
         lambda: Math.max(jobs * Math.ceil((4 + Math.floor(3 * Math.log(specs.length))) / jobs), jobs),
         onGeneration: (g) => { if (g.gen % 5 === 0) log(`  ${label} gen ${g.gen}: best ${g.best.toFixed(4)} sigma ${g.sigma.toFixed(3)}`); },

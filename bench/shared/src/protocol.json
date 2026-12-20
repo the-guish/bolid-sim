@@ -43,9 +43,11 @@
       "channels": ["yaw_rate", "ay", "ax", "sideslip", "roll", "pitch", "vx", "wheel_speed", "wheel_fz"]
     }
   ],
+  "stage_sigma": 0.2,
   "final": {
-    "description": "Joint pass over every parameter and every fitted stage, each stage weighing the same",
-    "budget_share": 0.4
+    "description": "Joint pass over every parameter on the geometric mean of the fitted stages' losses: a local refinement from where the stages ended",
+    "budget_share": 0.4,
+    "sigma": 0.05
   },
   "summaries": {
     "full_throttle": "end_speed",

@@ -39,7 +39,9 @@ and refreshes `results/report.md` and `results/report.json`. Options:
    positions, toe, rolling radius, the steering gain of each wheel (road-wheel
    angle per unit of input), the driven wheels and the front/rear torque
    split, the overall ratio of each gear, the shift speeds, the full-throttle
-   torque curve, the brake torque per wheel, and the coasting resistance.
+   torque curve, the brake torque per wheel, the rolling resistance of the
+   free-rolling wheels and the coasting resistance. A gear held too briefly
+   to measure gets the geometric mean of its neighbours' ratios.
 2. **Parameters.** The engine adapter maps the description onto its own
    car and lists the parameters it cannot take as given (springs, dampers,
    tyre friction curves, anti-roll bars...), each with a starting value,
@@ -53,15 +55,19 @@ and refreshes `results/report.md` and `results/report.json`. Options:
 4. **Loss.** For each window and channel, the RMS error divided by a
    yardstick: the RMS of how far that channel moves from its value at the
    start of the window, over all the scenario's windows (`loss.mjs`, with a
-   floor per channel). So a normalised error of 1.0 is what an engine gets
-   by just keeping the state it was started in, and 0 is a perfect match.
+   floor per channel, and at least 10 % of the channel's typical level in
+   the scenario, for channels that hardly move within a window). So a
+   normalised error of 1.0 is about what an engine gets by just keeping the
+   state it was started in, and 0 is a perfect match.
    Each sample's normalised error is clipped at 10, so a blown-up window
    counts as very bad, not infinite. Samples below the vehicle's minimum
    speed are left out. A window's loss is the mean over its channels of the
-   mean squared normalised error.
+   mean squared normalised error; a scenario's loss is the mean over its
+   windows; a stage's loss is the geometric mean over its scenarios, so each
+   scenario counts by how much it improves, whatever the size of its errors.
 5. **Stages.** CMA-ES (`cmaes.mjs`, seeded) on the unit box, stage by stage:
    longitudinal, steady cornering, transients, then a joint pass over every
-   parameter in which each stage weighs the same (`protocol.json`).
+   parameter on the geometric mean of the stage losses (`protocol.json`).
 6. **Scores.** The middle run of every scenario (by run id) is never fitted:
    the scores are on those runs. The `combined` stage (braking and lifting
    off in a turn) is never fitted at all. A vehicle's score is the geometric

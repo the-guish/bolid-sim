@@ -6,7 +6,7 @@ import { cmaes } from './cmaes.mjs';
 import { listRuns, loadRun, usableRuns } from './dataset.mjs';
 import { describeVehicle } from './describe.mjs';
 import { loadEngine } from './engines.mjs';
-import { aggregate, windowScales } from './loss.mjs';
+import { aggregate, geomean, windowScales } from './loss.mjs';
 import { summaryError } from './metrics.mjs';
 import { initialValues, stageParameters, toUnit, withUnit } from './params.mjs';
 import { Pool } from './pool.mjs';
@@ -60,7 +60,8 @@ export function planWindows(runs, protocol = PROTOCOL) {
   return all;
 }
 
-const meanLoss = (res) => res.reduce((a, r) => a + r.loss, 0) / Math.max(res.length, 1);
+/** Loss of one stage's results (loss.aggregate: geometric mean over scenarios). */
+const stageLoss = (windows) => (res) => aggregate(res.map((r) => ({ ...r, scenario: windows[r.index].scenario }))).loss;
 
 export async function fitVehicle({
   engineName, datasetDir, vehicle, jobs = 4, budget = 2000, seed = 1, protocol = PROTOCOL, log = () => {},
@@ -81,6 +82,7 @@ export async function fitVehicle({
   for (const r of runs) { r.state = null; r.inputs = null; } // the workers load their own copies
   log(`${vehicle}: ${infos.length} clean runs, ${windows.length} windows, ${space.length} ${engine.name} parameters`);
 
+  const lossOf = stageLoss(windows);
   const pool = await Pool.create(jobs, { engineName, runInfos: infos, desc, scales, windows, stepHz, compareEvery });
   try {
     const idx = (pred) => windows.map((w, i) => (pred(w) ? i : -1)).filter((i) => i >= 0);
@@ -90,6 +92,7 @@ export async function fitVehicle({
     const history = [];
     const stageBudget = Math.floor((budget * (1 - protocol.final.budget_share)) / fitStages.length);
 
+    // Every stage's loss and the joint loss are geometric means, as the scores are.
     const optimise = async (label, specs, loss) => {
       if (!specs.length) return;
       const before = (await loss([specs.map((p) => toUnit(p, values[p.name]))]))[0];
@@ -108,7 +111,7 @@ export async function fitVehicle({
     for (const stage of fitStages) {
       const specs = stageParameters(space, stage.name);
       await optimise(stage.name, specs, (points) =>
-        Promise.all(points.map((u) => pool.run(withUnit(values, specs, u), train[stage.name]).then(meanLoss))));
+        Promise.all(points.map((u) => pool.run(withUnit(values, specs, u), train[stage.name]).then(lossOf))));
     }
     {
       const specs = stageParameters(space, 'final');
@@ -118,8 +121,7 @@ export async function fitVehicle({
         pool.run(withUnit(values, specs, u), all).then((res) => {
           const per = {};
           for (const r of res) (per[stageOf[r.index]] ??= []).push(r);
-          const ls = Object.values(per).map(meanLoss);
-          return ls.reduce((a, b) => a + b, 0) / ls.length;
+          return geomean(Object.values(per).map(lossOf));
         }))));
     }
 
@@ -154,7 +156,7 @@ export function scoreWindows(windows, results, protocol = PROTOCOL) {
     for (const stage of protocol.stages) {
       const rs = results.filter((r) => windows[r.index].stage === stage.name && windows[r.index].split === split);
       if (!rs.length) continue;
-      const agg = aggregate(rs.map((r) => ({ loss: r.loss, n: r.n, channels: r.channels })));
+      const agg = aggregate(rs.map((r) => ({ scenario: windows[r.index].scenario, loss: r.loss, n: r.n, channels: r.channels })));
       const summaries = {};
       for (const scen of Object.keys(stage.scenarios)) {
         const items = rs.filter((r) => windows[r.index].scenario === scen).map((r) => r.summary);

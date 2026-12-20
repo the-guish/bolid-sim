@@ -21,11 +21,26 @@ export function channelFloors(desc) {
   return floors;
 }
 
+/** Value of a channel at rest (static loads and attitude; zero for the rest). */
+export function restValue(desc, c) {
+  const w = desc.wheels.find((x) => c === `${x.name}_fz`);
+  if (w) return w.staticLoad;
+  if (c === 'roll') return desc.staticRoll;
+  if (c === 'pitch') return desc.staticPitch;
+  return 0;
+}
+
+/** Share of a channel's typical level below which its yardstick never falls. */
+export const LEVEL_FLOOR = 0.1;
+
 /**
  * The yardstick each error is divided by, per scenario and channel: the RMS
  * of how far the reference channel moves from its value at the start of the
- * window, over that scenario's windows (with a floor). A normalised error of
- * 1 is as bad as an engine that just keeps the state it was started in.
+ * window, over that scenario's windows. A normalised error of 1 is then as
+ * bad as an engine that just keeps the state it was started in. Where a
+ * channel hardly moves within a window (a slow ramp, a steady state), the
+ * yardstick is at least LEVEL_FLOOR of the channel's typical level (its RMS
+ * distance from rest), and never below the channel's floor.
  * sample(window, channel, t) gives the reference value.
  */
 export function windowScales(windows, desc, sample, speedAt, rate = 20) {
@@ -34,20 +49,26 @@ export function windowScales(windows, desc, sample, speedAt, rate = 20) {
   for (const w of windows) {
     const a = (acc[w.scenario] ??= {});
     for (const c of w.channels) {
-      const x = (a[c] ??= [0, 0]);
+      const x = (a[c] ??= [0, 0, 0]);
+      const rest = restValue(desc, c);
       const v0 = sample(w, c, w.t0);
       for (let t = w.t0 + 1 / rate; t <= w.t1 + 1e-9; t += 1 / rate) {
         if (speedAt(w, t) < desc.minSpeed) continue;
-        const d = sample(w, c, t) - v0;
-        x[0] += d * d;
-        x[1] += 1;
+        const v = sample(w, c, t);
+        x[0] += (v - v0) ** 2;
+        x[1] += (v - rest) ** 2;
+        x[2] += 1;
       }
     }
   }
   const scales = {};
   for (const [scen, a] of Object.entries(acc)) {
     scales[scen] = {};
-    for (const [c, [s2, n]] of Object.entries(a)) scales[scen][c] = Math.max(n ? Math.sqrt(s2 / n) : 0, floors[c] ?? 0);
+    for (const [c, [change, level, n]] of Object.entries(a)) {
+      scales[scen][c] = n
+        ? Math.max(Math.sqrt(change / n), LEVEL_FLOOR * Math.sqrt(level / n), floors[c] ?? 0)
+        : floors[c] ?? 1;
+    }
   }
   return scales;
 }
@@ -84,12 +105,22 @@ export function windowErrors(rep, scales, minSpeed) {
   return out;
 }
 
-/** Mean loss over windows (only those with samples) and per-channel NRMSE. */
+const geomean = (xs) => (xs.length ? Math.exp(xs.reduce((a, x) => a + Math.log(Math.max(x, 1e-12)), 0) / xs.length) : NaN);
+
+/**
+ * Loss of a group of windows: the mean window loss of each scenario, then
+ * the geometric mean over scenarios, so every scenario counts by how much
+ * it improves, whatever the size of its errors. Also per-channel NRMSE.
+ * errors: [{ scenario, loss, n, channels? }]
+ */
 export function aggregate(errors) {
   const used = errors.filter((e) => e.n > 0);
+  const byScenario = {};
+  for (const e of used) (byScenario[e.scenario] ??= []).push(e.loss);
+  const scenarios = Object.fromEntries(Object.entries(byScenario).map(([s, ls]) => [s, ls.reduce((a, b) => a + b, 0) / ls.length]));
   const channels = {};
   for (const e of used) {
-    for (const [c, x] of Object.entries(e.channels)) {
+    for (const [c, x] of Object.entries(e.channels ?? {})) {
       if (!x.n) continue;
       const a = (channels[c] ??= { ms: 0, r2: 0, n: 0 });
       a.ms += x.ms * x.n; a.r2 += x.rmse * x.rmse * x.n; a.n += x.n;
@@ -97,9 +128,8 @@ export function aggregate(errors) {
   }
   const per = {};
   for (const [c, a] of Object.entries(channels)) per[c] = { nrmse: Math.sqrt(a.ms / a.n), rmse: Math.sqrt(a.r2 / a.n) };
-  return {
-    windows: used.length,
-    loss: used.length ? used.reduce((a, e) => a + e.loss, 0) / used.length : NaN,
-    channels: per,
-  };
+  return { windows: used.length, loss: geomean(Object.values(scenarios)), scenarios, channels: per };
 }
+
+/** Geometric mean of positive numbers (NaN when there are none). */
+export { geomean };

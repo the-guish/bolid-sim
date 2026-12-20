@@ -102,8 +102,18 @@ export function describeVehicle(runs) {
       if (om < 1) continue;
       (perGear[c.gear[i]] ??= []).push((c.engine_rpm[i] * Math.PI) / 30 / om);
     }
-    for (const g of Object.keys(perGear).map(Number).sort((a, b) => a - b)) {
-      if (g >= 1 && perGear[g].length > 20) gears.push({ gear: g, ratio: median(perGear[g]) });
+    // Gears are numbered 1..N as in the dataset; a gear held too briefly to
+    // measure gets the geometric mean of its neighbours.
+    const top = Math.max(0, ...Object.keys(perGear).map(Number).filter((g) => perGear[g].length >= 3));
+    for (let g = 1; g <= top; g++) {
+      const xs = perGear[g] ?? [];
+      gears.push({ gear: g, ratio: xs.length >= 3 ? median(xs) : NaN, measured: xs.length >= 3 });
+    }
+    for (let k = 0; k < gears.length; k++) {
+      if (gears[k].measured) continue;
+      const lo = gears.slice(0, k).reverse().find((x) => x.measured);
+      const hi = gears.slice(k + 1).find((x) => x.measured);
+      gears[k].ratio = lo && hi ? Math.sqrt(lo.ratio * hi.ratio) : (lo ?? hi).ratio;
     }
     // Upshift engine speed: engine speed just before each upshift.
     const ups = [];
@@ -171,6 +181,21 @@ export function describeVehicle(runs) {
       resistance = { constant: (s2 * sy - s1 * sxy) / det, quadratic: (s0 * sxy - s1 * sy) / det };
     }
   }
+
+  // Rolling resistance: the share of its load an undriven, unbraked wheel
+  // pulls back with (none on four-wheel-drive vehicles: a usual value).
+  const rr = [];
+  for (const run of runs) {
+    const c = run.state.col;
+    for (const i of rows(run, ['manoeuvre'])) {
+      if (c.braking[i] > 0 || c.speed[i] < Math.max(3, minSpeed) || Math.abs(c.steering[i]) > 0.01) continue;
+      for (const w of wheels) {
+        if (drive.wheels.includes(w.name) || !drive.wheels.length) continue;
+        rr.push(-c[`${w.name}_fx`][i] / c[`${w.name}_fz`][i]);
+      }
+    }
+  }
+  resistance.rolling = rr.length > 50 ? median(rr) : NaN;
 
   let topSpeed = 0;
   if (ft) for (const i of rows(ft, ['manoeuvre'])) topSpeed = Math.max(topSpeed, ft.state.col.speed[i]);

@@ -12,7 +12,7 @@ const T = 'transient';
 export function parameterSpace(desc) {
   const scale = desc.wheels[0].rollingRadius; // rough size of the vehicle
   const small = scale < 0.15; // RC-scale vehicles have stiffer, faster suspensions
-  const c0 = Number.isFinite(desc.resistance.constant) ? Math.max(desc.resistance.constant, 0) / desc.weight : 0.015;
+  const c0 = Number.isFinite(desc.resistance.rolling) ? Math.max(desc.resistance.rolling, 0) : 0.015;
   const c2 = Number.isFinite(desc.resistance.quadratic) ? Math.max(desc.resistance.quadratic, 0) : 0;
   // A saloon's drag is about 0.4 N/(m/s)^2; scale by frontal area ~ mass^(2/3).
   const dragMax = Math.max(4 * c2, 2 * 0.4 * (desc.mass / 1500) ** (2 / 3));
@@ -20,8 +20,8 @@ export function parameterSpace(desc) {
     // Suspension
     p('spring_hz_f', small ? 3 : 1.4, 0.5, small ? 12 : 5, [L, S, T], { log: true }),
     p('spring_hz_r', small ? 3 : 1.5, 0.5, small ? 12 : 5, [L, S, T], { log: true }),
-    p('damping_ratio_f', 0.4, 0.05, 1.5, [L, S, T], { log: true }),
-    p('damping_ratio_r', 0.4, 0.05, 1.5, [L, S, T], { log: true }),
+    p('damping_ratio_f', 0.4, 0.05, 2, [L, S, T], { log: true }),
+    p('damping_ratio_r', 0.4, 0.05, 2, [L, S, T], { log: true }),
     // Where the tyre forces act, from the contact point (0) up to the centre
     // of mass height (1): Jolt's stand-in for roll and pitch centres.
     p('force_point_f', 0, 0, 0.95, [L, S, T]),
@@ -33,7 +33,7 @@ export function parameterSpace(desc) {
     // Tyres: friction curves (effective friction coefficient)
     p('lon_mu_f', 1.0, 0.3, 2, [L]),
     p('lon_mu_r', 1.0, 0.3, 2, [L]),
-    p('lon_slip_peak', 0.1, 0.02, 0.4, [L], { log: true }),
+    p('lon_slip_peak', 0.1, 0.01, 0.4, [L], { log: true }),
     p('lon_slide', 0.85, 0.4, 1, [L]),
     p('lat_mu_f', 1.0, 0.3, 2, [S]),
     p('lat_mu_r', 1.0, 0.3, 2, [S]),
@@ -45,8 +45,8 @@ export function parameterSpace(desc) {
     // Wheels and brakes
     p('wheel_inertia_scale', 1, 0.3, 3, [L, T], { log: true }),
     p('wheel_angular_damping', 0.2, 0, 3, [L]),
-    p('brake_scale_f', 1, 0.3, 3, [L], { log: true }),
-    p('brake_scale_r', 1, 0.3, 3, [L], { log: true }),
+    p('brake_scale_f', 1, 0.25, 4, [L], { log: true }),
+    p('brake_scale_r', 1, 0.25, 4, [L], { log: true }),
     p('steer_scale_f', 1, 0.8, 1.25, [S, T]),
     p('steer_scale_r', 1, 0, 2, [S, T]),
     // Engine and transmission

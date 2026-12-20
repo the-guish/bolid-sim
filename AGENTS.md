@@ -17,9 +17,9 @@ PyChrono). See README.md and docs/datasets.md.
   plug-in or patch for them lives in its own GPL repository, never here, and
   their code is never copied or closely rewritten here. Record the source
   and licence of every copied file (as with `refgen/licenses/`).
-- **No real brands.** No manufacturer, model, team or sponsor names in
-  vehicle ids, descriptions or files we write. Chrono's data folder has
-  vehicles named after real makes: don't use those.
+- **Reference vehicles.** Any vehicle model Project Chrono publishes may be
+  used as a reference, including those named after real makes: they are
+  reference data only and are not shipped in any game.
 - **Datasets are generated, never committed** (they are large and can be
   regenerated from the catalogue). `datasets/` is ignored.
 - **Conventions:** ISO 8855 axes (x forward, y left, z up), SI units,

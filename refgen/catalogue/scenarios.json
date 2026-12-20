@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "description": "Reference manoeuvres on flat, level, uniform ground. Speeds in m/s, times in s, steering and pedals as normalised inputs.",
+  "defaults": {
+    "step": 0.00025,
+    "output_rate": 200,
+    "settle": 3.0,
+    "friction": 0.9,
+    "path": { "type": "straight" },
+    "runup": { "tolerance": 0.15, "steady_time": 2.0, "timeout": 90.0 },
+    "stop": {
+      "max_roll": 0.8,
+      "max_sideslip": 0.5,
+      "min_speed_for_slip": 3.0,
+      "max_path_error": 4.0,
+      "stopped_speed": 0.3,
+      "stopped_time": 0.5
+    }
+  },
+  "scenarios": [
+    {
+      "id": "full_throttle",
+      "description": "Standing start at full throttle: launch, wheelspin, gear changes, power-limited acceleration, drag.",
+      "speed": 0,
+      "manoeuvre": {
+        "duration": 30.0,
+        "steering": { "mode": "path" },
+        "longitudinal": { "mode": "pedals", "throttle": 1.0 }
+      }
+    },
+    {
+      "id": "coast_down",
+      "description": "Lift off at speed and roll with no pedals: aerodynamic drag, rolling resistance, engine braking.",
+      "speed": [15, 30],
+      "stop": { "stopped_speed": 2.0 },
+      "manoeuvre": {
+        "duration": 60.0,
+        "steering": { "mode": "path" },
+        "longitudinal": { "mode": "pedals", "throttle": 0.0, "braking": 0.0 }
+      }
+    },
+    {
+      "id": "throttle_step",
+      "description": "Throttle step from the cruising value: drivetrain response and longitudinal load transfer.",
+      "speed": [10, 20],
+      "manoeuvre": {
+        "duration": 6.0,
+        "steering": { "mode": "path" },
+        "longitudinal": {
+          "mode": "pedals",
+          "throttle": { "profile": "step", "from": "hold", "amplitude": [0.5, 1.0], "rise_time": 0.1 }
+        }
+      }
+    },
+    {
+      "id": "straight_braking",
+      "description": "Brake step to a standstill in a straight line, steering holding the line: brake balance, lock-up, pitch.",
+      "speed": [20, 35],
+      "manoeuvre": {
+        "duration": 12.0,
+        "steering": { "mode": "path" },
+        "longitudinal": {
+          "mode": "pedals",
+          "throttle": 0.0,
+          "braking": { "profile": "step", "amplitude": [0.3, 0.6, 1.0], "rise_time": 0.2 }
+        }
+      }
+    },
+    {
+      "id": "steady_circle",
+      "description": "Constant radius, slowly rising speed (quasi steady state) up to the grip limit: understeer gradient, maximum lateral acceleration.",
+      "path": { "type": "circle", "radius": [40, 100], "direction": ["left", "right"] },
+      "speed": 5,
+      "manoeuvre": {
+        "duration": 150.0,
+        "steering": { "mode": "path" },
+        "longitudinal": { "mode": "speed", "accel": 0.2 }
+      }
+    },
+    {
+      "id": "ramp_steer",
+      "description": "Constant speed, slowly rising steering: steady-state handling curve at a fixed speed.",
+      "speed": [15, 25],
+      "manoeuvre": {
+        "duration": 22.0,
+        "steering": { "mode": "profile", "profile": "ramp", "rate": [0.05, -0.05], "limit": 1.0 },
+        "longitudinal": { "mode": "speed" }
+      }
+    },
+    {
+      "id": "step_steer",
+      "description": "Steering step with throttle held: yaw-rate and lateral acceleration response time and overshoot.",
+      "speed": [20, 30],
+      "manoeuvre": {
+        "duration": 5.0,
+        "steering": { "mode": "profile", "profile": "step", "amplitude": [0.02, 0.04, 0.08, -0.04], "rise_time": 0.15 },
+        "longitudinal": { "mode": "hold" }
+      }
+    },
+    {
+      "id": "frequency_sweep",
+      "description": "Small sinusoidal steering sweeping from 0.1 to 3 Hz at constant speed: yaw and lateral frequency response.",
+      "speed": [20, 30],
+      "manoeuvre": {
+        "duration": 32.0,
+        "steering": { "mode": "profile", "profile": "chirp", "amplitude": 0.02, "f0": 0.1, "f1": 3.0, "sweep_time": 30.0 },
+        "longitudinal": { "mode": "speed" }
+      }
+    },
+    {
+      "id": "sine_with_dwell",
+      "description": "One 0.7 Hz steering sine held 0.5 s at its second peak, coasting: stability at and beyond the limit.",
+      "speed": 22.2,
+      "manoeuvre": {
+        "duration": 5.0,
+        "steering": { "mode": "profile", "profile": "sine_dwell", "amplitude": [0.05, 0.1, 0.15, 0.2], "frequency": 0.7, "dwell": 0.5 },
+        "longitudinal": { "mode": "pedals", "throttle": 0.0 }
+      }
+    },
+    {
+      "id": "brake_in_turn",
+      "description": "Steady cornering, then a brake step with the steering held: combined slip and yaw response under braking.",
+      "path": { "type": "circle", "radius": 100, "direction": "left" },
+      "speed": [15, 22],
+      "manoeuvre": {
+        "duration": 6.0,
+        "steering": { "mode": "hold" },
+        "longitudinal": {
+          "mode": "pedals",
+          "throttle": 0.0,
+          "braking": { "profile": "step", "amplitude": [0.3, 0.6], "rise_time": 0.2 }
+        }
+      }
+    },
+    {
+      "id": "lift_off_in_turn",
+      "description": "Steady cornering, then the throttle released with the steering held: lift-off oversteer.",
+      "path": { "type": "circle", "radius": 100, "direction": "left" },
+      "speed": [15, 22, 26],
+      "manoeuvre": {
+        "duration": 4.0,
+        "steering": { "mode": "hold" },
+        "longitudinal": { "mode": "pedals", "throttle": 0.0, "braking": 0.0 }
+      }
+    },
+    {
+      "id": "double_lane_change",
+      "description": "Severe double lane change followed by the path follower at constant speed: transient handling with large inputs.",
+      "speed": [15, 20, 25],
+      "manoeuvre": {
+        "duration": 20.0,
+        "path": { "type": "lane_change", "offset": 3.5 },
+        "steering": { "mode": "path" },
+        "longitudinal": { "mode": "speed" }
+      }
+    }
+  ]
+}

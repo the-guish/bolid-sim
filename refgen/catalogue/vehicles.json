@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "description": "Vehicles the reference runs are made with. Files are paths inside Project Chrono's vehicle data directory.",
+  "vehicles": [
+    {
+      "id": "sedan",
+      "description": "Mid-size rear-wheel-drive saloon from Chrono's data: double wishbones, rack and pinion, Pacejka 2002 tyres, mapped engine, automatic gearbox.",
+      "backend": "chrono",
+      "data_dir": "sedan",
+      "start_height": 0.25,
+      "vehicle": "sedan/vehicle/Sedan_Vehicle.json",
+      "engine": "sedan/powertrain/Sedan_EngineSimpleMap.json",
+      "transmission": "sedan/powertrain/Sedan_AutomaticTransmissionSimpleMap.json",
+      "tire": "sedan/tire/Sedan_Pac02Tire.json",
+      "notes": "High centre of mass (about 0.89 m on a 1.6 m track): it tips over at about 0.8 g before its tyres slide. About 1 degree of toe-out on every wheel at rest."
+    }
+  ]
+}

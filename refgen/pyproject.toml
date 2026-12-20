@@ -1,0 +1,15 @@
+[project]
+name = "bolid-refgen"
+version = "0.0.1"
+description = "Reference datasets for fitting a car physics engine, generated with Project Chrono."
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+# PyChrono is installed from the projectchrono conda channel (environment.yml),
+# not from PyPI: the PyPI package called "pychrono" is an unrelated library.
+test = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

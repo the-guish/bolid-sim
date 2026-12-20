@@ -1,0 +1,10 @@
+# Conda / mamba environment for refgen:
+#   micromamba create -f environment.yml && micromamba activate bolid-refgen
+name: bolid-refgen
+channels:
+  - projectchrono
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pychrono=10.0.0
+  - pytest

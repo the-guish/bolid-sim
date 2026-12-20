@@ -1,0 +1,108 @@
+import json
+
+import pytest
+
+from bolid_refgen import dataset, runner, scenarios, writer
+
+from .toy import ToyBackend
+
+
+def bundled():
+    return scenarios.load(dataset.CATALOGUE_DIR / "scenarios.json")
+
+
+def test_bundled_catalogue_expands_to_stable_unique_runs():
+    runs = scenarios.runs(bundled())
+    ids = [r["run_id"] for r in runs]
+    assert len(ids) == len(set(ids)) == 45
+    assert "step_steer__speed20__amplitude0.04" in ids
+    assert "steady_circle__radius40__directionright" in ids
+    assert "full_throttle" in ids
+    for r in runs:
+        assert r["settle"] > 0 and r["step"] > 0
+        assert not any(isinstance(v, list) for v in r["sweep"].values())
+
+
+def test_sweeps_set_the_values_they_name():
+    run = next(r for r in scenarios.runs(bundled())
+               if r["run_id"] == "steady_circle__radius100__directionleft")
+    assert run["path"] == {"type": "circle", "radius": 100, "direction": "left"}
+    assert run["sweep"] == {"radius": 100, "direction": "left"}
+
+
+def test_only_filters_by_scenario_or_run():
+    cat = bundled()
+    assert {r["scenario"] for r in scenarios.runs(cat, only=["coast_down"])} == {"coast_down"}
+    one = scenarios.runs(cat, only=["coast_down__speed15"])
+    assert [r["run_id"] for r in one] == ["coast_down__speed15"]
+
+
+def test_bad_catalogues_are_rejected():
+    base = {"id": "x", "speed": 10, "manoeuvre": {"duration": 1, "steering": {"mode": "path"},
+                                                  "longitudinal": {"mode": "hold"}}}
+    with pytest.raises(scenarios.CatalogueError):
+        scenarios.runs({"scenarios": [dict(base, manoeuvre={"duration": 1})]})
+    bad_mode = json.loads(json.dumps(base))
+    bad_mode["manoeuvre"]["steering"]["mode"] = "wiggle"
+    with pytest.raises(scenarios.CatalogueError):
+        scenarios.runs({"scenarios": [bad_mode]})
+    dup = json.loads(json.dumps(base))
+    dup["speed"] = [10, 20]
+    dup["manoeuvre"]["speed"] = [1, 2]
+    with pytest.raises(scenarios.CatalogueError):
+        scenarios.runs({"scenarios": [dup]})
+    with pytest.raises(scenarios.CatalogueError):
+        scenarios.runs({"scenarios": [base, base]})
+
+
+def test_csv_writer_hash_matches_file(tmp_path):
+    p = tmp_path / "a.csv"
+    w = writer.CsvWriter(p, ["t", "phase", "v"])
+    w.row([0.0, "settle", 1.0 / 3.0])
+    w.row([0.001, "runup", 2])
+    w.close()
+    assert w.sha256() == writer.sha256_file(p)
+    lines = p.read_text().splitlines()
+    assert lines == ["t,phase,v", "0,settle,0.333333333", "0.001,runup,2"]
+    cols = writer.read_csv(p)
+    assert cols["phase"] == ["settle", "runup"] and cols["v"][1] == 2.0
+    with pytest.raises(ValueError):
+        writer.CsvWriter(tmp_path / "b.csv", ["a"]).row([1, 2])
+
+
+def test_runner_writes_run_files(tmp_path):
+    run = next(r for r in scenarios.runs(bundled()) if r["run_id"] == "step_steer__speed20__amplitude0.04")
+    run = dict(run, step=0.01, output_rate=20)
+    meta = runner.run_one(ToyBackend, {"id": "toy"}, run, tmp_path)
+    assert meta["termination"] == "duration"
+    state = writer.read_csv(tmp_path / "state.csv.gz")
+    inputs = writer.read_csv(tmp_path / "inputs.csv.gz")
+    assert len(inputs["t"]) == meta["steps"]
+    # State at 20 Hz, inputs at every 100 Hz step, plus the final state row.
+    assert len(state["t"]) == (meta["steps"] + 4) // 5 + 1
+    assert state["phase"][-1] == "done"
+    assert meta["files"]["state.csv.gz"] == writer.sha256_file(tmp_path / "state.csv.gz")
+    on_disk = json.loads((tmp_path / "run.json").read_text())
+    assert on_disk["phases"]["runup_end"] > on_disk["phases"]["settle_end"]
+
+
+def test_gzip_csv_is_deterministic_and_hashes_its_text(tmp_path):
+    hashes = []
+    for name in ("a.csv.gz", "b.csv.gz"):
+        w = writer.CsvWriter(tmp_path / name, ["t", "v"])
+        for i in range(1000):
+            w.row([i * 0.001, float(i) ** 0.5])
+        w.close()
+        assert w.sha256() == writer.sha256_file(tmp_path / name)
+        hashes.append((tmp_path / name).read_bytes())
+    assert hashes[0] == hashes[1]
+    assert writer.read_csv(tmp_path / "a.csv.gz")["v"][4] == 2.0
+
+
+def test_chatter_meter_flags_alternating_wheel_speeds():
+    smooth, noisy = runner.ChatterMeter(), runner.ChatterMeter()
+    for k in range(1000):
+        smooth.add([10.0 + 1e-4 * k] * 4)
+        noisy.add([10.0 + (0.5 if k % 2 else -0.5)] + [10.0] * 3)
+    assert smooth.report()["clean"] and smooth.report()["wheel_chatter_max"] < 1e-9
+    assert not noisy.report()["clean"] and noisy.report()["wheel_chatter_share"] > 0.9

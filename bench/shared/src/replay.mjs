@@ -48,7 +48,7 @@ function peakLateralTime(run, start, end) {
   for (let i = i0; i <= i1; i++) {
     sum += Math.abs(col.ay[i]);
     if (i - k >= i0) sum -= Math.abs(col.ay[i - k]);
-    if (i - i0 + 1 >= k && sum > best) { best = sum; bestT = col.t[i]; }
+    if (i - i0 + 1 >= k && sum > best) { best = sum; bestT = col.t[i] - 0.5 * k * dt; } // centre of the average
   }
   return bestT;
 }

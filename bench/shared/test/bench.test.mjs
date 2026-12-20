@@ -9,9 +9,10 @@ import { listRuns, loadRun, meanInputs } from '../src/dataset.mjs';
 import { describeVehicle } from '../src/describe.mjs';
 import { fitVehicle, planWindows, splitRuns } from '../src/fit.mjs';
 import { quatFromRPY, rotate, rotateInv, rpyFromQuat } from '../src/kinematics.mjs';
-import { windowErrors } from '../src/loss.mjs';
+import { aggregate, windowErrors, windowScales } from '../src/loss.mjs';
 import { summarise, summaryError } from '../src/metrics.mjs';
 import { fromUnit, toUnit } from '../src/params.mjs';
+import { windowsForRun } from '../src/replay.mjs';
 import { buildReport, reportMarkdown } from '../src/report.mjs';
 import { TOY_GAIN, writeDataset } from './helpers.mjs';
 
@@ -108,6 +109,25 @@ describe('errors and summaries', () => {
     assert.ok(Number.isFinite(e.loss) && e.loss > 10);
   });
 
+  test('the yardstick is how far the reference moves in the window, at least a tenth of its level', () => {
+    const desc = { minSpeed: 1, topSpeed: 50, engine: { maxRPM: 6000 }, staticRoll: 0, staticPitch: 0,
+      wheels: ['fl', 'fr', 'rl', 'rr'].map((name) => ({ name, staticLoad: 1000, rollingRadius: 0.3 })) };
+    const win = (scenario, f) => ({ scenario, channels: ['vx'], t0: 0, t1: 2, f });
+    const ramp = win('ramp', (t) => 10 + 3 * t); // moves 3 m/s per second
+    const steady = win('steady', () => 20); // never moves: a tenth of 20 m/s
+    const s = windowScales([ramp, steady], desc, (w, c, t) => w.f(t), () => 5);
+    const expected = Math.sqrt(Array.from({ length: 40 }, (_, i) => (3 * (i + 1) / 20) ** 2).reduce((a, b) => a + b) / 40);
+    assert.ok(Math.abs(s.ramp.vx - expected) < 1e-9);
+    assert.ok(Math.abs(s.steady.vx - 2) < 1e-9);
+  });
+
+  test('stage losses are geometric means over scenarios', () => {
+    const e = (scenario, loss) => ({ scenario, loss, n: 1, channels: {} });
+    const a = aggregate([e('a', 4), e('a', 0), e('b', 0.5)]);
+    assert.equal(a.scenarios.a, 2);
+    assert.ok(Math.abs(a.loss - 1) < 1e-12);
+  });
+
   test('summaries', () => {
     const s = summarise('speed_change', rep([1, 2, 3, 6]));
     assert.equal(s.ref, 3);
@@ -126,6 +146,23 @@ describe('fitting', () => {
     const ws = planWindows(runs, PROTOCOL);
     assert.equal(ws.length, 4);
     assert.ok(ws.every((w) => w.t0 === 1 && w.t1 === 5));
+  });
+
+  test('windows of a slow ramp to the limit stop where the lateral acceleration peaks', () => {
+    const n = 2001;
+    const t = Float64Array.from({ length: n }, (_, i) => i * 0.01);
+    const ay = t.map((x) => (x < 12 ? 0.5 * x : 6 - 0.2 * (x - 12)));
+    const run = {
+      meta: { scenario: 'steady_circle', run_id: 'c', phases: { settle_end: 1, runup_end: 2, manoeuvre_end: 20 } },
+      state: { n, col: { t, ay }, text: {} },
+    };
+    const ws = windowsForRun(run, { window: 3, until: 'peak_ay' });
+    assert.equal(ws[0].t0, 2);
+    // The 1 s average peaks at 12.2 s; the last part-window (11 to 12.2 s) is under half a window.
+    assert.deepEqual(ws.map((w) => w.t1), [5, 8, 11]);
+    assert.equal(windowsForRun(run, { window: 1, until: 'peak_ay' }).at(-1).t1, 12);
+    assert.equal(windowsForRun(run, { window: 1 }).at(-1).t1, 20);
+    assert.equal(windowsForRun(run, { window: 3 }).length, 6);
   });
 
   test('the toy engine is fitted to the synthetic data and scored on the held-out run', async () => {

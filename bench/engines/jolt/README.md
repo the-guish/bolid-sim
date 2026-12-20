@@ -21,3 +21,25 @@ body: rolling resistance and aerodynamic drag.
 Jolt combines a tyre's friction with the ground's as `sqrt(tyre ×
 ground)`; the ground has friction 1 and the adapter writes the squares of
 its friction values, so the tuned numbers are the effective ones.
+
+## Limits of Jolt's wheel model
+
+Two properties of `WheeledVehicleController` (as of JoltPhysics.js 1.1.2)
+bound how close any tuning can get, and the fit runs into both:
+
+- **No load sensitivity.** A tyre's grip limit is its friction value times
+  its load, exactly. Real tyres (and Chrono's TMeasy tyres) lose grip
+  per newton as load rises, which is how roll stiffness front and rear
+  shifts a car's balance. In Jolt, moving roll stiffness between the axles
+  leaves each axle's total grip unchanged, so the anti-roll bars cannot
+  tune understeer.
+- **No combined slip.** The longitudinal and lateral friction limits are
+  applied separately (no friction circle or ellipse): a wheel can brake
+  with full grip and corner with full grip at once. Braking or lifting off
+  in a turn is where this shows (the `combined` stage).
+
+Jolt has a hook for both (`WheeledVehicleControllerCallbacksJS`,
+`OnTireMaxImpulseCallback`, which sets each wheel's friction limits every
+step). A Jolt car with its own tyre limits would be a different engine to
+the bench, so it would get its own folder (for example
+`engines/jolt-tyre/`), and stock Jolt stays as it is here.

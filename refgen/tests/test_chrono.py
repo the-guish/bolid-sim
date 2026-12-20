@@ -1,6 +1,9 @@
 """Checks against the real Chrono backend. Skipped when PyChrono is missing."""
 
 import json
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -69,3 +72,30 @@ def test_runs_are_repeatable(sedan_run, tmp_path):
     vdef = dataset.load_vehicles()["sedan"]
     again = runner.run_one(chrono_backend.ChronoBackend, vdef, _run(), tmp_path)
     assert again["files"] == meta["files"]
+
+
+REPEAT = """
+import hashlib, sys
+sys.path.insert(0, {root!r})
+from bolid_refgen import dataset
+from bolid_refgen.backends.chrono import ChronoBackend
+from bolid_refgen.drivers import Inputs
+b = ChronoBackend(dataset.load_vehicles()["sedan"], {{"step": 0.00025, "friction": 0.9}})
+h = hashlib.sha256()
+for i in range(16000):
+    inp = Inputs(0.0, 0.0, 1.0) if i < 12000 else Inputs(0.05, 1.0, 0.0)
+    if i % 100 == 0:
+        h.update(repr(b.record("x", inp)).encode())
+    b.step(inp)
+print(h.hexdigest())
+"""
+
+
+def test_separate_processes_give_identical_results():
+    # Within one process a run can repeat while still reading uninitialised
+    # memory; separate processes expose it (as Chrono's Pac02 tyre did).
+    code = REPEAT.format(root=str(Path(__file__).resolve().parents[1]))
+    procs = [subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, text=True) for _ in range(4)]
+    outs = {p.communicate()[0].strip() for p in procs}
+    assert len(outs) == 1 and "" not in outs

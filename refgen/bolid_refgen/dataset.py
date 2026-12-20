@@ -2,6 +2,7 @@
 
 import datetime
 import json
+import multiprocessing
 import os
 import platform
 import shutil
@@ -55,7 +56,20 @@ in bolid-sim for every column.
 """
 
 
-def generate(out, catalogue_path=None, vehicle_ids=None, only=None, progress=print):
+def _work(job, progress=None):
+    vdef, run, run_dir, run_id = job
+    factory = backend_factory(vdef["backend"])
+    return run_id, runner.run_one(factory, vdef, run, Path(run_dir), progress=progress)
+
+
+def _report(progress, n, total, run_id, meta):
+    head = f"[{n}/{total}] {run_id}: " if n is not None else "    "
+    warn = "" if meta["quality"]["clean"] else "  WARNING: tyre force chatter"
+    progress(f"{head}{meta['termination']} after {meta['steps'] * meta['step']:.1f}s "
+             f"simulated, {meta['wall_time']:.1f}s wall{warn}")
+
+
+def generate(out, catalogue_path=None, vehicle_ids=None, only=None, progress=print, jobs=1):
     out = Path(out)
     catalogue_path = Path(catalogue_path or CATALOGUE_DIR / "scenarios.json")
     catalogue = scenarios.load(catalogue_path)
@@ -78,35 +92,49 @@ def generate(out, catalogue_path=None, vehicle_ids=None, only=None, progress=pri
         "vehicles": {},
         "runs": [],
     }
-    backend_info = None
+    jobs_list = []
     for vid in vehicle_ids:
         vdef = vehicles[vid]
-        factory = backend_factory(vdef["backend"])
-        snap = out / "vehicles" / vid
-        snap.mkdir(parents=True, exist_ok=True)
-        files_written = False
         for run in runs:
             run_id = f"{vid}__{run['run_id']}"
             run_dir = out / "runs" / run_id
             run_dir.mkdir(parents=True, exist_ok=True)
-            progress(f"[{len(manifest['runs']) + 1}/{len(runs) * len(vehicle_ids)}] {run_id}")
-            meta = runner.run_one(factory, vdef, run, run_dir,
-                                  progress=lambda rid, t, ph: progress(f"    t={t:.1f}s {ph}"))
-            backend_info = meta["backend"]
-            manifest["runs"].append({
-                "id": run_id, "vehicle": vid, "scenario": meta["scenario"],
-                "sweep": meta["sweep"], "termination": meta["termination"],
-                "phases": meta["phases"], "clean": meta["quality"]["clean"],
-                "files": meta["files"],
-            })
-            warn = "" if meta["quality"]["clean"] else "  WARNING: wheel chatter"
-            progress(f"    {meta['termination']} after {meta['steps'] * meta['step']:.1f}s "
-                     f"simulated, {meta['wall_time']:.1f}s wall{warn}")
-            if not files_written:
-                _snapshot(factory, vdef, run, snap)
-                writer.write_json(snap / "params.json", meta["static_params"])
-                files_written = True
-        manifest["vehicles"][vid] = {"definition": vdef, "snapshot": f"vehicles/{vid}"}
+            jobs_list.append((vdef, run, str(run_dir), run_id))
+
+    total = len(jobs_list)
+    if jobs > 1:
+        ctx = multiprocessing.get_context("spawn")
+        with ctx.Pool(jobs) as pool:
+            results = []
+            for n, (run_id, meta) in enumerate(pool.imap(_work, jobs_list), 1):
+                _report(progress, n, total, run_id, meta)
+                results.append((run_id, meta))
+    else:
+        results = []
+        for n, job in enumerate(jobs_list, 1):
+            progress(f"[{n}/{total}] {job[3]}")
+            run_id, meta = _work(job, lambda rid, t, ph: progress(f"    t={t:.1f}s {ph}"))
+            _report(progress, None, total, run_id, meta)
+            results.append((run_id, meta))
+
+    backend_info = None
+    snapped = set()
+    for (vdef, run, _, _), (run_id, meta) in zip(jobs_list, results):
+        vid = vdef["id"]
+        backend_info = meta["backend"]
+        manifest["runs"].append({
+            "id": run_id, "vehicle": vid, "scenario": meta["scenario"],
+            "sweep": meta["sweep"], "termination": meta["termination"],
+            "phases": meta["phases"], "clean": meta["quality"]["clean"],
+            "files": meta["files"],
+        })
+        if vid not in snapped:
+            snap = out / "vehicles" / vid
+            snap.mkdir(parents=True, exist_ok=True)
+            _snapshot(backend_factory(vdef["backend"]), vdef, run, snap)
+            writer.write_json(snap / "params.json", meta["static_params"])
+            manifest["vehicles"][vid] = {"definition": vdef, "snapshot": f"vehicles/{vid}"}
+            snapped.add(vid)
     manifest["backend"] = backend_info
     writer.write_json(out / "manifest.json", manifest)
     with open(out / "NOTICE.txt", "w") as f:

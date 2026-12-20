@@ -123,23 +123,38 @@ in one scenario must not share a key name.
 
 ## Numerical quality
 
-At too large a step, Chrono's slip-based tyre models chatter: wheel speeds
-alternate from one step to the next and tyre forces flip sign, mostly at low
-speed. The Pacejka tyre of the bundled saloon chatters below about 10 m/s at
-1 ms, and is clean down to 0.5 m/s at 0.25 ms, the default step (about 2.2 s
-of computing per simulated second). Every run measures the largest second
-difference of the wheel speeds between steps and records it in
-`run.json` (`quality`); a run with more than 0.1 % of its steps above
-0.01 rad/s is marked not clean.
+Every run checks that the reference simulation is numerically sound:
 
-Chrono's `ChVehicle::GetPointAcceleration` (version 10) does not agree with
-the velocities Chrono reports once the car turns, so refgen computes
-accelerations from the chassis body's own state.
+- **Tyre-force chatter.** At too large a step, Chrono's slip-based tyre
+  models chatter: wheel speeds alternate from one step to the next and tyre
+  forces flip sign, mostly at low speed. Each run measures, at every step
+  above 1 m/s, the second difference of each tyre's horizontal force over
+  its load. A run with more than 0.1 % of its steps above 0.05 is marked not
+  clean (`quality` in `run.json`, `clean` in the manifest). Below 1 m/s
+  slip-based tyre models are unreliable whatever the step (slip is divided by
+  the speed): those steps are only counted (`steps_below_min_speed`), so data
+  near standstill should be read with care. At 1 ms the bundled saloon's
+  tyres chatter below about 10 m/s; at 0.25 ms, the default step (about
+  2.2 s of computing per simulated second), its runs are clean.
+- **Finite values.** A run whose state becomes NaN or infinite stops with
+  termination `non_finite` and is marked not clean.
+- **Same results in every process** (tested): the same run gives the same
+  bytes in separate processes.
+
+Two Chrono 10 pitfalls found on the way, both handled in the backend:
+
+- `ChVehicle::GetPointAcceleration` does not agree with the velocities
+  Chrono reports once the car turns, so refgen computes accelerations from
+  the chassis body's own state.
+- Vectors read from temporary objects Chrono returns (`GetCOMFrame().GetPos()`,
+  `GetState().lin_vel`, a tyre report's `force`) refer into those objects and
+  read garbage once Python frees them: the backend copies them out and keeps
+  every object it hands to Chrono referenced.
 
 ## The bundled vehicle
 
 `sedan` is Chrono's sample mid-size saloon: rear-wheel drive, double
-wishbones, Pacejka 2002 tyres, mapped engine, automatic gearbox, 1671 kg.
+wishbones, TMeasy tyres, mapped engine, automatic gearbox, 1671 kg.
 It is a consistent model, not a copy of a real car, and two of its traits
 shape the data:
 
@@ -148,6 +163,11 @@ shape the data:
   `rollover`, not `spin`;
 - every wheel sits at about 1° of toe-out, so each tyre carries a lateral
   force of about 1 kN when driving straight at 20 m/s.
+
+It uses Chrono's TMeasy tyre file for this car, not its Pacejka 2002 file:
+that file lacks several sections, and with it Chrono 10 gives different
+results from one process to the next (NaN in about half of them), most
+likely from coefficients left uninitialised.
 
 Chrono's generic two-axle vehicle was tried as a second reference and left
 out: its Fiala tyres chatter at every speed tried, even at 0.25 ms.

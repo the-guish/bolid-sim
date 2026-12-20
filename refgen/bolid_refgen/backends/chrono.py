@@ -83,7 +83,10 @@ class ChronoBackend:
             getattr(v, setter)(chrono.VisualizationType_NONE)
         self.engine = veh.ReadEngineJSON(f(vehicle_def["engine"]))
         self.transmission = veh.ReadTransmissionJSON(f(vehicle_def["transmission"]))
-        v.InitializePowertrain(veh.ChPowertrainAssembly(self.engine, self.transmission))
+        # Keep every object handed to Chrono referenced for the backend's
+        # lifetime: a temporary can be freed while Chrono still uses it.
+        self.powertrain = veh.ChPowertrainAssembly(self.engine, self.transmission)
+        v.InitializePowertrain(self.powertrain)
 
         # Wheels in a fixed order: front left, front right, rear left, rear right.
         self.wheels = []
@@ -101,7 +104,7 @@ class ChronoBackend:
         if hasattr(system, "SetNumThreads"):
             system.SetNumThreads(1)
         terrain = veh.RigidTerrain(system)
-        mat = chrono.ChContactMaterialNSC()
+        self.material = mat = chrono.ChContactMaterialNSC()
         mat.SetFriction(float(run["friction"]))
         mat.SetRestitution(0.01)
         terrain.AddPatch(mat, chrono.ChCoordsysd(chrono.ChVector3d(0, 0, 0), chrono.QUNIT),
@@ -110,7 +113,11 @@ class ChronoBackend:
 
         self.vehicle, self.system, self.terrain = v, system, terrain
         self.inputs = veh.DriverInputs()
-        self.com_local = v.GetCOMFrame().GetPos()
+        self._frame = chrono.ChCoordsysd()
+        # Copy values out of objects Chrono returns: a vector read from a
+        # temporary refers into it, and reads garbage once Python frees it.
+        com_frame = v.GetCOMFrame()
+        self.com_local = chrono.ChVector3d(com_frame.GetPos())
 
     # -- driver-facing --------------------------------------------------------
 
@@ -163,8 +170,16 @@ class ChronoBackend:
         self.vehicle.Advance(self.dt)
         self.terrain.Advance(self.dt)
 
-    def wheel_speeds(self):
-        return [wheel.GetState().omega for _, _, wheel, _ in self.wheels]
+    def tire_forces(self):
+        """(fx, fy, fz) of each tyre in its own frame."""
+        out = []
+        for _, _, _, tire in self.wheels:
+            # Keep the returned object alive while reading it: its `force`
+            # refers into it.
+            report = tire.ReportTireForceLocal(self.terrain, self._frame)
+            f = report.force
+            out.append((f.x, f.y, f.z))
+        return out
 
     # -- logging ----------------------------------------------------------------
 
@@ -191,8 +206,9 @@ class ChronoBackend:
         for axle, side, wheel, tire in self.wheels:
             frame = chrono.ChCoordsysd()
             force = tire.ReportTireForceLocal(self.terrain, frame)
-            wvel = frame.rot.RotateBack(wheel.GetState().lin_vel)
-            row += [v.GetSteeringAngle(axle, side), wheel.GetState().omega,
+            ws = wheel.GetState()
+            wvel = frame.rot.RotateBack(chrono.ChVector3d(ws.lin_vel))
+            row += [v.GetSteeringAngle(axle, side), ws.omega,
                     tire.GetLongitudinalSlip(), tire.GetSlipAngle(), tire.GetCamberAngle(),
                     wvel.x, wvel.y, force.force.x, force.force.y, force.force.z,
                     force.moment.z, self._spindle_z(rot, ref, axle, side)]

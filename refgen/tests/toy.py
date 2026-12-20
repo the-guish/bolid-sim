@@ -44,8 +44,8 @@ class ToyBackend:
         self.y += self.v * math.sin(self.yaw) * self.dt
         self.t += self.dt
 
-    def wheel_speeds(self):
-        return [self.v / 0.3] * 4
+    def tire_forces(self):
+        return [(0.0, 0.0, 4000.0)] * 4
 
     def record(self, phase, inp):
         return [self.t, phase, inp.steering, inp.throttle, inp.braking,

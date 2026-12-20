@@ -4,15 +4,15 @@
   "vehicles": [
     {
       "id": "sedan",
-      "description": "Mid-size rear-wheel-drive saloon from Chrono's data: double wishbones, rack and pinion, Pacejka 2002 tyres, mapped engine, automatic gearbox.",
+      "description": "Mid-size rear-wheel-drive saloon from Chrono's data: double wishbones, rack and pinion, TMeasy tyres, mapped engine, automatic gearbox.",
       "backend": "chrono",
       "data_dir": "sedan",
       "start_height": 0.25,
       "vehicle": "sedan/vehicle/Sedan_Vehicle.json",
       "engine": "sedan/powertrain/Sedan_EngineSimpleMap.json",
       "transmission": "sedan/powertrain/Sedan_AutomaticTransmissionSimpleMap.json",
-      "tire": "sedan/tire/Sedan_Pac02Tire.json",
-      "notes": "High centre of mass (about 0.89 m on a 1.6 m track): it tips over at about 0.8 g before its tyres slide. About 1 degree of toe-out on every wheel at rest."
+      "tire": "sedan/tire/Sedan_TMeasyTire.json",
+      "notes": "High centre of mass (about 0.9 m on a 1.6 m track): it tips over at about 0.8 g before its tyres slide. About 1 degree of toe-out on every wheel at rest. Uses Chrono's TMeasy tyre file for this car: with its Pacejka 2002 file (which lacks several sections), Chrono 10 gives different results from one process to the next, and NaN in about half of them."
     }
   ]
 }

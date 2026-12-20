@@ -22,6 +22,8 @@ def main(argv=None):
     gen.add_argument("--vehicle", action="append", help="vehicle id (repeatable; default: all)")
     gen.add_argument("--only", action="append",
                      help="scenario id or run id to include (repeatable; default: all)")
+    gen.add_argument("--jobs", type=int, default=1,
+                     help="runs simulated in parallel, one process each (default: 1)")
     args = p.parse_args(argv)
 
     if args.cmd == "list":
@@ -38,7 +40,8 @@ def main(argv=None):
         print(f"{len(runs)} runs in total")
         return 0
 
-    dataset.generate(args.out, args.catalogue, args.vehicle, args.only)
+    dataset.generate(args.out, args.catalogue, args.vehicle, args.only,
+                     progress=lambda m: print(m, flush=True), jobs=args.jobs)
     return 0
 
 

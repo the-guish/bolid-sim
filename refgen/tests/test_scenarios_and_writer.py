@@ -99,10 +99,13 @@ def test_gzip_csv_is_deterministic_and_hashes_its_text(tmp_path):
     assert writer.read_csv(tmp_path / "a.csv.gz")["v"][4] == 2.0
 
 
-def test_chatter_meter_flags_alternating_wheel_speeds():
-    smooth, noisy = runner.ChatterMeter(), runner.ChatterMeter()
+def test_chatter_meter_flags_alternating_tyre_forces():
+    smooth, noisy, slow = (runner.ChatterMeter() for _ in range(3))
     for k in range(1000):
-        smooth.add([10.0 + 1e-4 * k] * 4)
-        noisy.add([10.0 + (0.5 if k % 2 else -0.5)] + [10.0] * 3)
-    assert smooth.report()["clean"] and smooth.report()["wheel_chatter_max"] < 1e-9
-    assert not noisy.report()["clean"] and noisy.report()["wheel_chatter_share"] > 0.9
+        smooth.add([(1000.0 + 0.1 * k, 50.0, 4000.0)] * 4, 10.0)
+        flip = 3000.0 if k % 2 else -3000.0
+        noisy.add([(flip, 0.0, 4000.0)] + [(0.0, 0.0, 4000.0)] * 3, 4.0)
+        slow.add([(flip, flip, 4000.0)] * 4, 0.5)
+    assert smooth.report()["clean"] and smooth.report()["force_chatter_max"] < 1e-9
+    assert not noisy.report()["clean"] and noisy.report()["force_chatter_share"] > 0.9
+    assert slow.report()["clean"] and slow.report()["steps_below_min_speed"] == 998

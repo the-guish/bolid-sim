@@ -48,8 +48,9 @@ cd refgen && python -m bolid_refgen generate --out ../datasets/reference
 ```
 
 `--only <scenario or run id>` and `--vehicle <id>` (both repeatable) select
-part of the catalogue. The whole catalogue (45 runs for the bundled vehicle)
-takes about an hour on one desktop core.
+part of the catalogue; `--jobs N` simulates N runs in parallel. The whole
+catalogue (45 runs for the bundled vehicle) takes about an hour of computing
+on one desktop core.
 
 ### Test
 

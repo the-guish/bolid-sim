@@ -1,39 +1,63 @@
 """Runs one scenario variant on a backend and writes its files."""
 
+import math
 import time
 
 from . import drivers, writer
 
-# Second difference of a wheel's spin speed between consecutive steps above
-# which the step counts as chattering (rad/s). Smooth physical motion stays
-# orders of magnitude below it at sub-millisecond steps.
-CHATTER_THRESHOLD = 0.01
+# A step chatters when a tyre force alternates between steps: the second
+# difference of a wheel's horizontal tyre force, over that wheel's load,
+# above this value. Smooth motion stays far below it at sub-millisecond
+# steps; the small spin jitter of a locked wheel leaves its force steady.
+CHATTER_FORCE = 0.05
+# Below this speed slip-based tyre models are unreliable whatever the step
+# (slip is divided by the speed): those steps are counted, not judged.
+CHATTER_MIN_SPEED = 1.0
 
 
 class ChatterMeter:
-    """Detects numerical chatter: wheel speeds alternating step to step."""
+    """Detects numerical chatter: tyre forces alternating step to step."""
 
     def __init__(self):
         self.prev = self.prev2 = None
         self.steps = 0
+        self.slow = 0
         self.chattering = 0
         self.max = 0.0
 
-    def add(self, speeds):
+    def add(self, forces, vehicle_speed):
+        """`forces`: (fx, fy, fz) of each tyre."""
         if self.prev2 is not None:
-            d2 = max(abs(a - 2 * b + c) for a, b, c in zip(speeds, self.prev, self.prev2))
-            self.max = max(self.max, d2)
-            self.steps += 1
-            if d2 > CHATTER_THRESHOLD:
-                self.chattering += 1
-        self.prev2, self.prev = self.prev, list(speeds)
+            if vehicle_speed < CHATTER_MIN_SPEED:
+                self.slow += 1
+            else:
+                worst = 0.0
+                for (ax, ay, az), (bx, by, _), (cx, cy, _) in zip(forces, self.prev, self.prev2):
+                    d2 = math.hypot(ax - 2 * bx + cx, ay - 2 * by + cy)
+                    worst = max(worst, d2 / max(az, 100.0))
+                self.max = max(self.max, worst)
+                self.steps += 1
+                if worst > CHATTER_FORCE:
+                    self.chattering += 1
+        self.prev2, self.prev = self.prev, forces
 
     def report(self):
         share = self.chattering / self.steps if self.steps else 0.0
-        return {"wheel_chatter_max": self.max,
-                "wheel_chatter_share": share,
-                "wheel_chatter_threshold": CHATTER_THRESHOLD,
+        return {"force_chatter_max": self.max,
+                "force_chatter_share": share,
+                "force_chatter_threshold": CHATTER_FORCE,
+                "steps_judged": self.steps,
+                "steps_below_min_speed": self.slow,
+                "min_speed": CHATTER_MIN_SPEED,
                 "clean": share < 0.001}
+
+
+def _quality(chatter, termination):
+    q = (chatter or ChatterMeter()).report()
+    if termination == "non_finite":
+        q["clean"] = False
+        q["non_finite"] = True
+    return q
 
 
 def run_one(backend_factory, vehicle_def, run, out_dir, progress=None):
@@ -56,9 +80,11 @@ def run_one(backend_factory, vehicle_def, run, out_dir, progress=None):
     # Hard cap on steps, in case a stop condition never triggers.
     limit = run["settle"] + run["runup"]["timeout"] + run["manoeuvre"]["duration"] + 1.0
     applied = drivers.Inputs()
-    chatter = ChatterMeter()
+    chatter = None
     while True:
         st = backend.state()
+        if not all(math.isfinite(v) for v in (st.x, st.y, st.yaw, st.speed, st.yaw_rate)):
+            driver._finish(st.t, "non_finite")
         inp = driver.inputs(st)
         if driver.done:
             # Final state, with the inputs that led to it.
@@ -66,12 +92,13 @@ def run_one(backend_factory, vehicle_def, run, out_dir, progress=None):
             break
         if params is None and driver.phase != drivers.SETTLE:
             params = backend.params()
+            chatter = ChatterMeter()
         inputs_out.row([st.t, driver.phase, inp.steering, inp.throttle, inp.braking])
         if i % every == 0:
             state_out.row(backend.record(driver.phase, inp))
         backend.step(inp)
-        if driver.phase != drivers.SETTLE:
-            chatter.add(backend.wheel_speeds())
+        if chatter is not None:
+            chatter.add(backend.tire_forces(), st.speed)
         applied = inp
         i += 1
         if st.t > limit:
@@ -95,7 +122,7 @@ def run_one(backend_factory, vehicle_def, run, out_dir, progress=None):
         "steps": i,
         "wall_time": round(time.perf_counter() - wall, 3),
         "static_params": params,
-        "quality": chatter.report(),
+        "quality": _quality(chatter, driver.termination),
         "run": {k: v for k, v in run.items() if k not in ("sweep", "run_id", "scenario", "description")},
         "files": {
             "state.csv.gz": state_out.sha256(),

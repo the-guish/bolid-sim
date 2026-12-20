@@ -73,8 +73,11 @@ and refreshes `results/report.md` and `results/report.json`. Options:
 6. **Scores.** The middle run of every scenario (by run id) is never fitted:
    the scores are on those runs. The `combined` stage (braking and lifting
    off in a turn) is never fitted at all. A vehicle's score is the geometric
-   mean of its stages' NRMSE (square root of the mean loss); an engine's
-   global score is the median over vehicles. Each scenario also has a plain
+   mean of its stages' NRMSE (square root of the stage loss); an engine's
+   global score is the median over the vehicles scored on every stage
+   (slow vehicles miss the scenarios whose entry speeds they cannot reach,
+   and runs that are not numerically clean are left out, so some vehicles
+   lack a stage). Each scenario also has a plain
    summary (stopping distance, peak lateral acceleration, final yaw rate...)
    reported as a relative error.
 

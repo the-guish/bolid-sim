@@ -55,6 +55,9 @@ export function buildReport(engines) {
       };
     }
     const overall = Object.values(vehicles).map((x) => x.fitted.overall);
+    // Vehicles scored on every stage: the only fair basis for one number.
+    const full = Object.values(vehicles).filter((x) => PROTOCOL.stages.every((st) => Number.isFinite(x.fitted.stages[st.name])));
+    const stageCounts = Object.fromEntries(PROTOCOL.stages.map((st) => [st.name, Object.values(vehicles).filter((x) => Number.isFinite(x.fitted.stages[st.name])).length]));
     const worst = Object.entries(vehicles).sort((a, b) => b[1].fitted.overall - a[1].fitted.overall)[0];
     const stageMedians = Object.fromEntries(PROTOCOL.stages.map((st) => [st.name, median(Object.values(vehicles).map((x) => x.fitted.stages[st.name]))]));
     const channelMedians = {};
@@ -69,8 +72,14 @@ export function buildReport(engines) {
     report.engines[name] = {
       engine: cars[0].engine,
       step_hz: cars[0].protocol.step_hz,
-      global: { median: median(overall), worst: worst ? { vehicle: worst[0], score: worst[1].fitted.overall } : null, vehicles: overall.length },
-      stageMedians, channelMedians, summaryMedians, vehicles,
+      global: {
+        complete: median(full.map((x) => x.fitted.overall)),
+        completeVehicles: full.length,
+        median: median(overall),
+        worst: worst ? { vehicle: worst[0], score: worst[1].fitted.overall } : null,
+        vehicles: overall.length,
+      },
+      stageMedians, stageCounts, channelMedians, summaryMedians, vehicles,
     };
   }
   return report;
@@ -89,22 +98,32 @@ export function reportMarkdown(report) {
     L.push('## Engines compared', '', `| Vehicle | ${names.join(' | ')} |`, `|---|${names.map(() => '---:').join('|')}|`);
     const vs = [...new Set(names.flatMap((n) => Object.keys(report.engines[n].vehicles)))].sort();
     for (const v of vs) L.push(`| ${v} | ${names.map((n) => f3(report.engines[n].vehicles[v]?.fitted.overall)).join(' | ')} |`);
-    L.push(`| **median** | ${names.map((n) => f3(report.engines[n].global.median)).join(' | ')} |`, '');
+    L.push(`| **median, vehicles with every stage** | ${names.map((n) => f3(report.engines[n].global.complete)).join(' | ')} |`, '');
   }
   for (const [name, e] of Object.entries(report.engines)) {
     L.push(`## ${name}`, '', `${e.engine.description}, stepped at ${e.step_hz} Hz.`, '');
-    L.push(`**Global score (median over ${e.global.vehicles} vehicles): ${f3(e.global.median)}**` +
-      (e.global.worst ? `; worst: ${e.global.worst.vehicle} ${f3(e.global.worst.score)}.` : '.'), '');
+    L.push(`**Global score: ${f3(e.global.complete)}**, the median over the ${e.global.completeVehicles} vehicles scored on every stage.`,
+      `Over all ${e.global.vehicles} vehicles, each on the stages it has data for: median ${f3(e.global.median)}` +
+      (e.global.worst ? `, worst ${e.global.worst.vehicle} ${f3(e.global.worst.score)}.` : '.'), '');
     L.push(`| Vehicle | ${stages.join(' | ')} | overall | untuned | train | blown-up windows |`);
     L.push(`|---|${stages.map(() => '---:').join('|')}|---:|---:|---:|---:|`);
     for (const [v, x] of Object.entries(e.vehicles)) {
       L.push(`| ${v} | ${stages.map((s) => f3(x.fitted.stages[s])).join(' | ')} | **${f3(x.fitted.overall)}** | ${f3(x.initial.overall)} | ${f3(x.train.overall)} | ${x.blown_up} |`);
     }
-    L.push(`| **median** | ${stages.map((s) => f3(e.stageMedians[s])).join(' | ')} | **${f3(e.global.median)}** | | | |`, '');
-    L.push('Median NRMSE per channel (validation):', '');
+    L.push(`| **median** | ${stages.map((s) => f3(e.stageMedians[s])).join(' | ')} | **${f3(e.global.median)}** | | | |`);
+    L.push(`| vehicles scored | ${stages.map((s) => e.stageCounts[s]).join(' | ')} | ${e.global.vehicles} | | | |`, '');
+    L.push('Median NRMSE per channel (validation; wheel channels are the mean of the four wheels):', '');
     for (const s of stages) {
       const ch = Object.entries(e.channelMedians[s] ?? {});
-      if (ch.length) L.push(`- ${s}: ${ch.map(([c, x]) => `${c} ${f3(x.nrmse)}`).join(', ')}`);
+      const wheels = {};
+      const rest = [];
+      for (const [c, x] of ch) {
+        const m = /^(fl|fr|rl|rr)_(\w+)$/.exec(c);
+        if (m) (wheels[`wheel ${m[2] === 'fz' ? 'load' : m[2]}`] ??= []).push(x.nrmse);
+        else rest.push([c, x.nrmse]);
+      }
+      for (const [k, xs] of Object.entries(wheels)) rest.push([k, xs.reduce((a, b) => a + b, 0) / xs.length]);
+      if (rest.length) L.push(`- ${s}: ${rest.map(([c, x]) => `${c} ${f3(x)}`).join(', ')}`);
     }
     L.push('', 'Median relative error of each scenario\'s summary (validation):', '');
     L.push('| Scenario | Summary | Median error |', '|---|---|---:|');

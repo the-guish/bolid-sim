@@ -1,18 +1,189 @@
 {
   "version": 1,
-  "description": "Vehicles the reference runs are made with. Files are paths inside Project Chrono's vehicle data directory.",
+  "description": "Vehicles the reference runs are made with: Chrono's published two-axle models. Files are paths inside Chrono's vehicle data directory; model_class vehicles are PyChrono's ready-made classes, whose parameters are in Chrono's C++ code. Reference data only: not shipped in any game.",
   "vehicles": [
     {
       "id": "sedan",
-      "description": "Mid-size rear-wheel-drive saloon from Chrono's data: double wishbones, rack and pinion, TMeasy tyres, mapped engine, automatic gearbox.",
+      "description": "Chrono's sample mid-size saloon: rear-wheel drive, double wishbones, TMeasy tyres, mapped engine, automatic gearbox.",
       "backend": "chrono",
       "data_dir": "sedan",
-      "start_height": 0.25,
       "vehicle": "sedan/vehicle/Sedan_Vehicle.json",
       "engine": "sedan/powertrain/Sedan_EngineSimpleMap.json",
       "transmission": "sedan/powertrain/Sedan_AutomaticTransmissionSimpleMap.json",
       "tire": "sedan/tire/Sedan_TMeasyTire.json",
-      "notes": "High centre of mass (about 0.9 m on a 1.6 m track): it tips over at about 0.8 g before its tyres slide. About 1 degree of toe-out on every wheel at rest. Uses Chrono's TMeasy tyre file for this car: with its Pacejka 2002 file (which lacks several sections), Chrono 10 gives different results from one process to the next, and NaN in about half of them."
+      "notes": "High centre of mass (about 0.9 m on a 1.6 m track): it tips over at about 0.8 g before its tyres slide. About 1 degree of toe-out on every wheel at rest. Uses Chrono's TMeasy tyre file: with its Pacejka 2002 file (which lacks several sections), Chrono 10 gives different results from one process to the next, NaN in about half of them."
+    },
+    {
+      "id": "audi",
+      "description": "Chrono's Audi passenger car model (JSON): front-engine saloon, TMeasy tyres, mapped engine, automatic gearbox.",
+      "backend": "chrono",
+      "data_dir": "audi",
+      "vehicle": "audi/json/audi_Vehicle.json",
+      "engine": "audi/json/audi_EngineSimpleMap.json",
+      "transmission": "audi/json/audi_AutomaticTransmissionSimpleMap.json",
+      "tire": "audi/json/audi_TMeasyTire.json"
+    },
+    {
+      "id": "bmw_e90",
+      "description": "Chrono's BMW E90 model (PyChrono class): rear-wheel-drive saloon, TMeasy tyres.",
+      "backend": "chrono",
+      "model_class": "BMW_E90",
+      "options": {
+        "tire": "TMEASY"
+      },
+      "enabled": false,
+      "disabled_reason": "Tyre-force chatter across its speed range: 1.0 % of steps at 0.25 ms, 0.2 % at 0.1 ms. Needs a finer step (or a fix) before use."
+    },
+    {
+      "id": "nissan_patrol",
+      "description": "Chrono's Nissan Patrol model (JSON): off-road SUV, TMeasy tyres, shaft engine and automatic gearbox.",
+      "backend": "chrono",
+      "data_dir": "Nissan_Patrol",
+      "vehicle": "Nissan_Patrol/json/suv_Vehicle.json",
+      "engine": "Nissan_Patrol/json/suv_EngineShafts.json",
+      "transmission": "Nissan_Patrol/json/suv_AutomaticTransmissionShafts.json",
+      "tire": "Nissan_Patrol/json/suv_TMeasyTire.json"
+    },
+    {
+      "id": "vw_microbus",
+      "description": "Chrono's VW Microbus model (JSON): van, TMeasy tyres, mapped engine, automatic gearbox.",
+      "backend": "chrono",
+      "data_dir": "VW_microbus",
+      "vehicle": "VW_microbus/json/van_Vehicle.json",
+      "engine": "VW_microbus/json/van_EngineSimpleMap.json",
+      "transmission": "VW_microbus/json/van_AutomaticTransmissionSimpleMap.json",
+      "tire": "VW_microbus/json/van_TMeasyTire.json",
+      "enabled": false,
+      "disabled_reason": "Tyre-force chatter across its speed range: 3.3 % of steps at 0.25 ms, 0.8 % at 0.1 ms. Needs a finer step (or a fix) before use."
+    },
+    {
+      "id": "g500",
+      "description": "Chrono's G500 model (JSON): off-road SUV, four-wheel drive, TMeasy tyres.",
+      "backend": "chrono",
+      "data_dir": "gclass",
+      "vehicle": "gclass/vehicle/G500_Vehicle.json",
+      "engine": "gclass/powertrain/G500_EngineSimpleMap.json",
+      "transmission": "gclass/powertrain/G500_AutomaticTransmissionSimpleMap.json",
+      "tire": "gclass/tire/G500_TMeasyTire.json"
+    },
+    {
+      "id": "uaz469",
+      "description": "Chrono's UAZ-469 model (JSON): light off-road vehicle, TMeasy tyres (separate front and rear).",
+      "backend": "chrono",
+      "data_dir": "uaz",
+      "vehicle": "uaz/vehicle/UAZ469_Vehicle.json",
+      "engine": "uaz/powertrain/UAZBUS_EngineSimpleMap.json",
+      "transmission": "uaz/powertrain/UAZBUS_AutomaticTransmissionSimpleMap.json",
+      "tires": [
+        "uaz/tire/UAZBUS_TMeasyTireFront.json",
+        "uaz/tire/UAZBUS_TMeasyTireRear.json"
+      ]
+    },
+    {
+      "id": "uazbus",
+      "description": "Chrono's UAZ bus model (JSON): light off-road van, TMeasy tyres (separate front and rear).",
+      "backend": "chrono",
+      "data_dir": "uaz",
+      "vehicle": "uaz/vehicle/UAZBUS_Vehicle.json",
+      "engine": "uaz/powertrain/UAZBUS_EngineSimpleMap.json",
+      "transmission": "uaz/powertrain/UAZBUS_AutomaticTransmissionSimpleMap.json",
+      "tires": [
+        "uaz/tire/UAZBUS_TMeasyTireFront.json",
+        "uaz/tire/UAZBUS_TMeasyTireRear.json"
+      ]
+    },
+    {
+      "id": "hmmwv",
+      "description": "Chrono's HMMWV model (JSON): military light utility vehicle, four-wheel drive, TMeasy tyres, shaft engine and automatic gearbox.",
+      "backend": "chrono",
+      "data_dir": "hmmwv",
+      "vehicle": "hmmwv/vehicle/HMMWV_Vehicle_4WD.json",
+      "engine": "hmmwv/powertrain/HMMWV_EngineShafts.json",
+      "transmission": "hmmwv/powertrain/HMMWV_AutomaticTransmissionShafts.json",
+      "tire": "hmmwv/tire/HMMWV_TMeasyTire.json"
+    },
+    {
+      "id": "feda",
+      "description": "Chrono's FED-Alpha model (PyChrono class): military light tactical vehicle, TMeasy tyres, mapped engine, automatic gearbox.",
+      "backend": "chrono",
+      "model_class": "FEDA",
+      "options": {
+        "tire": "TMEASY",
+        "engine": "SIMPLE_MAP",
+        "transmission": "AUTOMATIC_SIMPLE_MAP"
+      }
+    },
+    {
+      "id": "duro",
+      "description": "Chrono's Duro model (JSON): 4x4 military utility truck, TMeasy tyres.",
+      "backend": "chrono",
+      "data_dir": "duro",
+      "vehicle": "duro/vehicle/duro_vehicle.json",
+      "engine": "duro/powertrain/duro_engine_simple_map.json",
+      "transmission": "duro/powertrain/duro_automatic_transmission_simple_map.json",
+      "tire": "duro/tires/duro_tmeasy_tire.json"
+    },
+    {
+      "id": "man_5t",
+      "description": "Chrono's MAN 5t model (JSON): two-axle 4x4 military truck, TMeasy tyres.",
+      "backend": "chrono",
+      "data_dir": "MAN_Kat1",
+      "vehicle": "MAN_Kat1/vehicle/MAN_5t_Vehicle_4WD.json",
+      "engine": "MAN_Kat1/powertrain/MAN_7t_EngineSimpleMap.json",
+      "transmission": "MAN_Kat1/powertrain/MAN_7t_AutomaticTransmissionSimpleMap.json",
+      "tire": "MAN_Kat1/tire/MAN_5t_TMeasyTire.json",
+      "enabled": false,
+      "disabled_reason": "Reaches 236 m/s at full throttle, and its tyre forces chatter (1.0 % of steps): the model is not plausible as it stands."
+    },
+    {
+      "id": "citybus",
+      "description": "Chrono's city bus model (JSON): two-axle bus, TMeasy tyres.",
+      "backend": "chrono",
+      "data_dir": "citybus",
+      "vehicle": "citybus/vehicle/CityBus_Vehicle.json",
+      "engine": "citybus/powertrain/CityBus_EngineSimpleMap.json",
+      "transmission": "citybus/powertrain/CityBus_AutomaticTransmissionSimpleMap.json",
+      "tire": "citybus/tire/CityBus_TMeasyTire.json",
+      "enabled": false,
+      "disabled_reason": "Dual rear wheels (6 wheels on 2 axles): the backend supports one wheel per side only."
+    },
+    {
+      "id": "gator",
+      "description": "Chrono's Gator model (JSON): small utility vehicle, TMeasy tyres (separate front and rear).",
+      "backend": "chrono",
+      "data_dir": "gator",
+      "vehicle": "gator/json/Gator_Vehicle.json",
+      "engine": "gator/json/Gator_EngineSimple.json",
+      "transmission": "gator/json/Gator_AutomaticTransmissionSimpleMap.json",
+      "tires": [
+        "gator/json/Gator_TMeasyTireFront.json",
+        "gator/json/Gator_TMeasyTireRear.json"
+      ]
+    },
+    {
+      "id": "polaris",
+      "description": "Chrono's Polaris model (JSON): off-road buggy, TMeasy tyres.",
+      "backend": "chrono",
+      "data_dir": "Polaris",
+      "vehicle": "Polaris/Polaris.json",
+      "engine": "Polaris/Polaris_EngineSimpleMap.json",
+      "transmission": "Polaris/Polaris_AutomaticTransmissionSimpleMap.json",
+      "tire": "Polaris/Polaris_TMeasyTire.json",
+      "max_steer_angle": 0.47,
+      "notes": "Its JSON gives no maximum steering angle (Chrono reports 0). Measured at full input on the settled car: 0.55 rad inner and 0.40 rad outer front wheel, so 0.47 rad is used for the path follower.",
+      "enabled": false,
+      "disabled_reason": "Reaches 160 m/s at full throttle: the model is not plausible as it stands."
+    },
+    {
+      "id": "artcar",
+      "description": "Chrono's ARTcar model (PyChrono class): 1:10 scale electric RC car, TMeasy tyres.",
+      "backend": "chrono",
+      "model_class": "ARTcar",
+      "options": {
+        "tire": "TMEASY"
+      },
+      "notes": "Chrono's class reports a 2.776 m wheelbase; the measured one (from the wheel centres) is 0.465 m. Between 1 and 3 m/s its tyre forces chatter (flip by their full grip every step) at any step tried down to 0.1 ms: its data is judged, and trustworthy, from 3 m/s up only (min_speed).",
+      "min_speed": 3.0
     }
   ]
 }

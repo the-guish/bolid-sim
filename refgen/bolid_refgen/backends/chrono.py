@@ -70,34 +70,18 @@ class ChronoBackend:
     def __init__(self, vehicle_def, run):
         self.chrono, self.veh = _import()
         chrono, veh = self.chrono, self.veh
+        if "start_height" not in vehicle_def:
+            vehicle_def = dict(vehicle_def, start_height=self._start_height(vehicle_def, run))
         self.vehicle_def = vehicle_def
         self.dt = run["step"]
-        f = veh.GetVehicleDataFile
-
-        v = veh.WheeledVehicle(f(vehicle_def["vehicle"]), chrono.ChContactMethod_NSC)
-        # Start close to the settled ride height so the settle phase is short.
-        v.Initialize(chrono.ChCoordsysd(chrono.ChVector3d(0, 0, vehicle_def.get("start_height", 0.3)),
-                                        chrono.QUNIT))
-        for setter in ("SetChassisVisualizationType", "SetSuspensionVisualizationType",
-                       "SetSteeringVisualizationType", "SetWheelVisualizationType"):
-            getattr(v, setter)(chrono.VisualizationType_NONE)
-        self.engine = veh.ReadEngineJSON(f(vehicle_def["engine"]))
-        self.transmission = veh.ReadTransmissionJSON(f(vehicle_def["transmission"]))
-        # Keep every object handed to Chrono referenced for the backend's
-        # lifetime: a temporary can be freed while Chrono still uses it.
-        self.powertrain = veh.ChPowertrainAssembly(self.engine, self.transmission)
-        v.InitializePowertrain(self.powertrain)
-
-        # Wheels in a fixed order: front left, front right, rear left, rear right.
-        self.wheels = []
-        for axle_index, axle in enumerate(v.GetAxles()):
-            for wheel in axle.GetWheels():
-                tire = veh.ReadTireJSON(f(vehicle_def["tire"]))
-                v.InitializeTire(tire, wheel, chrono.VisualizationType_NONE)
-                self.wheels.append((axle_index, wheel.GetSide(), wheel, tire))
-        if len(self.wheels) != 4:
-            raise RuntimeError("the Chrono backend supports two-axle, four-wheel vehicles only")
+        if "model_class" in vehicle_def:
+            v = self._build_class(vehicle_def)
+        else:
+            v = self._build_json(vehicle_def)
         self.wheels.sort(key=lambda w: (w[0], w[1]))
+        if len(self.wheels) != 4:
+            raise RuntimeError(f"has {len(self.wheels)} wheels on {len(v.GetAxles())} axles; "
+                               "the Chrono backend supports two axles with one wheel per side only")
 
         system = v.GetSystem()
         system.SetCollisionSystemType(chrono.ChCollisionSystem.Type_BULLET)
@@ -119,17 +103,106 @@ class ChronoBackend:
         com_frame = v.GetCOMFrame()
         self.com_local = chrono.ChVector3d(com_frame.GetPos())
 
+    def _start(self, vehicle_def):
+        # Start just above the ground so the settle phase is short.
+        return self.chrono.ChCoordsysd(
+            self.chrono.ChVector3d(0, 0, vehicle_def["start_height"]), self.chrono.QUNIT)
+
+    @staticmethod
+    def _start_height(vehicle_def, run):
+        """Height of the reference frame that puts the lowest tyre 1 cm above
+        the ground, from a throwaway build at height 0."""
+        probe = ChronoBackend(dict(vehicle_def, start_height=0.0), run)
+        v = probe.vehicle
+        lowest = min(v.GetSpindlePos(a, side).z - tire.GetRadius()
+                     for a, side, _, tire in probe.wheels)
+        return 0.01 - lowest
+
+    def _build_json(self, vdef):
+        """A vehicle described by Chrono's JSON files."""
+        chrono, veh = self.chrono, self.veh
+        f = veh.GetVehicleDataFile
+        v = veh.WheeledVehicle(f(vdef["vehicle"]), chrono.ChContactMethod_NSC)
+        v.Initialize(self._start(vdef))
+        for setter in ("SetChassisVisualizationType", "SetSuspensionVisualizationType",
+                       "SetSteeringVisualizationType", "SetWheelVisualizationType"):
+            getattr(v, setter)(chrono.VisualizationType_NONE)
+        self.engine = veh.ReadEngineJSON(f(vdef["engine"]))
+        self.transmission = veh.ReadTransmissionJSON(f(vdef["transmission"]))
+        # Keep every object handed to Chrono referenced for the backend's
+        # lifetime: a temporary can be freed while Chrono still uses it.
+        self.powertrain = veh.ChPowertrainAssembly(self.engine, self.transmission)
+        v.InitializePowertrain(self.powertrain)
+        # One tyre file for every axle, or one per axle (front first).
+        tires = vdef.get("tires") or [vdef["tire"]]
+        self.wheels = []
+        for axle_index, axle in enumerate(v.GetAxles()):
+            tire_file = tires[min(axle_index, len(tires) - 1)]
+            for wheel in axle.GetWheels():
+                tire = veh.ReadTireJSON(f(tire_file))
+                v.InitializeTire(tire, wheel, chrono.VisualizationType_NONE)
+                self.wheels.append((axle_index, wheel.GetSide(), wheel, tire))
+        return v
+
+    def _build_class(self, vdef):
+        """A vehicle from one of PyChrono's ready-made model classes."""
+        chrono, veh = self.chrono, self.veh
+        car = getattr(veh, vdef["model_class"])()
+        car.SetContactMethod(chrono.ChContactMethod_NSC)
+        car.SetChassisFixed(False)
+        car.SetInitPosition(self._start(vdef))
+        opts = vdef.get("options", {})
+        car.SetTireType(getattr(veh, "TireModelType_" + opts.get("tire", "TMEASY")))
+        car.SetTireStepSize(self.dt)
+        if "engine" in opts:
+            car.SetEngineType(getattr(veh, "EngineModelType_" + opts["engine"]))
+        if "transmission" in opts:
+            car.SetTransmissionType(getattr(veh, "TransmissionModelType_" + opts["transmission"]))
+        car.Initialize()
+        for setter in ("SetChassisVisualizationType", "SetSuspensionVisualizationType",
+                       "SetSteeringVisualizationType", "SetWheelVisualizationType",
+                       "SetTireVisualizationType"):
+            getattr(car, setter)(chrono.VisualizationType_NONE)
+        self.car = car
+        v = car.GetVehicle()
+        self.engine = v.GetEngine()
+        self.transmission = v.GetTransmission()
+        self.wheels = []
+        for axle_index, axle in enumerate(v.GetAxles()):
+            for wheel in axle.GetWheels():
+                self.wheels.append((axle_index, wheel.GetSide(), wheel, wheel.GetTire()))
+        return v
+
     # -- driver-facing --------------------------------------------------------
 
     @property
     def time(self):
         return self.system.GetChTime()
 
+    def _axle_x(self, axle):
+        v = self.vehicle
+        rot = v.GetRot()
+        ref = v.GetPos()
+        return sum(rot.RotateBack(v.GetSpindlePos(axle, side) - ref).x for side in (0, 1)) / 2
+
     def wheelbase(self):
-        return self.vehicle.GetWheelbase()
+        """Measured from the wheel centres: some Chrono models report a
+        wheelbase that is not theirs (the ARTcar reports the saloon's)."""
+        return self._axle_x(0) - self._axle_x(1)
+
+    def tracks(self):
+        v = self.vehicle
+        rot = v.GetRot()
+        out = []
+        for axle in (0, 1):
+            l, r = (rot.RotateBack(v.GetSpindlePos(axle, side) - v.GetPos()).y for side in (0, 1))
+            out.append(l - r)
+        return out
 
     def max_steer_angle(self):
-        return self.vehicle.GetMaxSteeringAngle()
+        """Road-wheel angle at full steering input, as Chrono reports it, or
+        the vehicle definition's measured value when Chrono has none."""
+        return self.vehicle_def.get("max_steer_angle") or self.vehicle.GetMaxSteeringAngle()
 
     def _body(self):
         v = self.vehicle
@@ -267,9 +340,12 @@ class ChronoBackend:
             "inertia_about_com": [[inertia[i, j] for j in range(3)] for i in range(3)],
             "com_height": pos.z,
             "com_in_reference_frame": _vec(self.com_local),
-            "wheelbase": v.GetWheelbase(),
-            "track": [v.GetWheeltrack(0), v.GetWheeltrack(1)],
-            "max_steer_angle": v.GetMaxSteeringAngle(),
+            "wheelbase": self.wheelbase(),
+            "track": self.tracks(),
+            "reported_wheelbase": v.GetWheelbase(),
+            "reported_track": [v.GetWheeltrack(0), v.GetWheeltrack(1)],
+            "max_steer_angle": self.max_steer_angle(),
+            "reported_max_steer_angle": v.GetMaxSteeringAngle(),
             "static_roll": roll,
             "static_pitch": pitch,
             "wheels": wheels,
@@ -278,7 +354,11 @@ class ChronoBackend:
         }
 
     def source_files(self):
-        """Absolute paths of the vehicle's data files, for the snapshot."""
+        """Absolute paths of the vehicle's data files, for the snapshot.
+        Ready-made model classes keep their parameters in Chrono's C++ code
+        and have none."""
+        if "data_dir" not in self.vehicle_def:
+            return []
         root = self.veh.GetVehicleDataFile(self.vehicle_def["data_dir"])
         out = []
         for dirpath, _, files in os.walk(root):

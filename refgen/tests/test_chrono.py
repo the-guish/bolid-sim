@@ -99,3 +99,11 @@ def test_separate_processes_give_identical_results():
                               stderr=subprocess.DEVNULL, text=True) for _ in range(4)]
     outs = {p.communicate()[0].strip() for p in procs}
     assert len(outs) == 1 and "" not in outs
+
+
+def test_sedan_qualifies():
+    from bolid_refgen import qualify
+    q = qualify.qualify(dataset.load_vehicles()["sedan"], full_throttle=6.0, check_processes=False)
+    assert q["ok"], q["reasons"]
+    assert q["load_ratio"] == pytest.approx(1.0, abs=0.02)
+    assert q["wheelbase"] == pytest.approx(2.776, abs=0.01)

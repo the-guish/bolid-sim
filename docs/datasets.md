@@ -7,7 +7,9 @@ What `python -m bolid_refgen generate` writes, and how the runs are driven.
 ```
 <out>/
   manifest.json            generator version and commit, catalogue hash, backend,
-                           and one entry per run (termination, phases, quality, hashes)
+                           vehicles with their qualification, one entry per run
+                           (termination, phases, quality, hashes), skipped runs
+  qualification.json       qualification of every vehicle asked for
   NOTICE.txt               what the folders hold and their licences
   vehicles/
     LICENSE-chrono.txt     BSD-3-Clause licence of the copied Chrono files
@@ -151,23 +153,59 @@ Two Chrono 10 pitfalls found on the way, both handled in the backend:
   read garbage once Python frees them: the backend copies them out and keeps
   every object it hands to Chrono referenced.
 
-## The bundled vehicle
+## Qualification
 
-`sedan` is Chrono's sample mid-size saloon: rear-wheel drive, double
-wishbones, TMeasy tyres, mapped engine, automatic gearbox, 1671 kg.
-It is a consistent model, not a copy of a real car, and two of its traits
-shape the data:
+Before any run, `generate` qualifies each vehicle (`python -m bolid_refgen
+qualify` does it alone). A vehicle qualifies when, on flat ground:
 
-- its centre of mass is high (about 0.89 m on a 1.6 m track), so it tips
-  over at about 0.8 g before its tyres slide: limit-cornering runs end in
-  `rollover`, not `spin`;
-- every wheel sits at about 1° of toe-out, so each tyre carries a lateral
-  force of about 1 kN when driving straight at 20 m/s.
+- separate processes give byte-identical results;
+- once settled, its tyre loads add up to its weight (within 2 %);
+- a 40 s full-throttle run stays finite, free of tyre-force chatter, and
+  under 100 m/s.
 
-It uses Chrono's TMeasy tyre file for this car, not its Pacejka 2002 file:
-that file lacks several sections, and with it Chrono 10 gives different
-results from one process to the next (NaN in about half of them), most
-likely from coefficients left uninitialised.
+A vehicle that fails gets no runs (`skipped` in the manifest, with the
+reason). The full-throttle run also gives the top speed: runs whose entry
+speed is above 90 % of it are skipped instead of timing out. That top speed
+is the one reached within 40 s, so a slow-accelerating vehicle may lose runs
+it could reach given longer.
 
-Chrono's generic two-axle vehicle was tried as a second reference and left
-out: its Fiala tyres chatter at every speed tried, even at 0.25 ms.
+## The vehicles
+
+`refgen/catalogue/vehicles.json` lists Chrono's published two-axle models.
+They are consistent models, not copies of the real vehicles they are named
+after, and they are reference data only. Measured on Chrono 10.0.0 at the
+0.25 ms step:
+
+| Vehicle | Built from | Mass (kg) | Top speed in 40 s (m/s) | Notes |
+|---|---|---|---|---|
+| `sedan` | JSON | 1671 | 80 | centre of mass about 0.9 m high: tips over at about 0.8 g; about 1° toe-out on every wheel; no aerodynamic drag, hence the top speed |
+| `audi` | JSON | 1767 | 53 | |
+| `nissan_patrol` | JSON | 2581 | 19 | |
+| `g500` | JSON | 2891 | 49 | four-wheel drive |
+| `uaz469` | JSON | 2790 | 32 | separate front and rear tyres |
+| `uazbus` | JSON | 2790 | 32 | separate front and rear tyres |
+| `hmmwv` | JSON | 2573 | 20 | four-wheel drive |
+| `feda` | PyChrono class | 6389 | 30 | |
+| `duro` | JSON | 5566 | 31 | |
+| `gator` | JSON | 906 | 6 | separate front and rear tyres |
+| `artcar` | PyChrono class | 6.8 | 14 | 1:10 electric RC car; reports the saloon's wheelbase (measured: 0.465 m); its tyre forces chatter between 1 and 3 m/s, so its data is judged, and trustworthy, from 3 m/s only (`min_speed`) |
+
+All use Chrono's TMeasy tyre files: the saloon's Pacejka 2002 file makes
+Chrono 10 give different results from one process to the next.
+
+Left out (`"enabled": false`, with the reason in `disabled_reason`):
+
+| Vehicle | Why |
+|---|---|
+| `bmw_e90` | tyre-force chatter across its speed range (1.0 % of steps at 0.25 ms, 0.2 % at 0.1 ms) |
+| `vw_microbus` | tyre-force chatter across its speed range (3.3 % at 0.25 ms, 0.8 % at 0.1 ms) |
+| `man_5t` | reaches 236 m/s at full throttle, and chatters |
+| `polaris` | reaches 160 m/s at full throttle |
+| `citybus` | dual rear wheels: the backend supports one wheel per side |
+
+Not listed: vehicles with three or more axles (MAN 7t and 10t, MTV, the
+truck), tracked vehicles (M113, Marder), and Chrono's generic test vehicles
+(their Fiala tyres chatter at every speed).
+
+Wheelbases and tracks in `params.json` are measured from the wheel centres;
+Chrono's own figures are kept as `reported_wheelbase` and `reported_track`.

@@ -109,3 +109,30 @@ def test_chatter_meter_flags_alternating_tyre_forces():
     assert smooth.report()["clean"] and smooth.report()["force_chatter_max"] < 1e-9
     assert not noisy.report()["clean"] and noisy.report()["force_chatter_share"] > 0.9
     assert slow.report()["clean"] and slow.report()["steps_below_min_speed"] == 998
+
+
+def test_generate_skips_unqualified_vehicles_and_unreachable_speeds(tmp_path, monkeypatch):
+    vehicles = {"fast": {"id": "fast", "backend": "toy"}, "bad": {"id": "bad", "backend": "toy"}}
+    monkeypatch.setattr(dataset, "load_vehicles", lambda path=None, enabled_only=False: vehicles)
+    monkeypatch.setattr(dataset, "backend_factory", lambda name: ToyBackend)
+
+    def fake_qualify(vdef):
+        ok = vdef["id"] == "fast"
+        return {"vehicle": vdef["id"], "ok": ok, "reasons": [] if ok else ["chatter"],
+                "mass": 1000.0, "top_speed": 25.0, "load_ratio": 1.0}
+
+    monkeypatch.setattr(dataset, "_qualify_one", fake_qualify)
+    monkeypatch.setattr(runner, "ChatterMeter", runner.ChatterMeter)
+    cat = {"defaults": {}, "scenarios": []}
+    base = scenarios.load(dataset.CATALOGUE_DIR / "scenarios.json")
+    cat["defaults"] = dict(base["defaults"], step=0.01, output_rate=20)
+    cat["scenarios"] = [s for s in base["scenarios"] if s["id"] == "step_steer"]
+    path = tmp_path / "cat.json"
+    path.write_text(json.dumps(cat))
+    manifest = dataset.generate(tmp_path / "out", path, progress=lambda m: None)
+    ran = {r["id"] for r in manifest["runs"]}
+    # 22.5 m/s is reachable (90 % of 25), 30 m/s is not; "bad" runs nothing.
+    assert ran == {f"fast__step_steer__speed20__amplitude{a}" for a in ("0.02", "0.04", "0.08", "-0.04")}
+    reasons = [s["reason"] for s in manifest["skipped"]]
+    assert sum("above 90% of top speed" in r for r in reasons) == 4
+    assert any(s.get("vehicle") == "bad" and "not qualified" in s["reason"] for s in manifest["skipped"])

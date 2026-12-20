@@ -18,7 +18,8 @@ CHATTER_MIN_SPEED = 1.0
 class ChatterMeter:
     """Detects numerical chatter: tyre forces alternating step to step."""
 
-    def __init__(self):
+    def __init__(self, min_speed=None):
+        self.min_speed = CHATTER_MIN_SPEED if min_speed is None else min_speed
         self.prev = self.prev2 = None
         self.steps = 0
         self.slow = 0
@@ -28,7 +29,7 @@ class ChatterMeter:
     def add(self, forces, vehicle_speed):
         """`forces`: (fx, fy, fz) of each tyre."""
         if self.prev2 is not None:
-            if vehicle_speed < CHATTER_MIN_SPEED:
+            if vehicle_speed < self.min_speed:
                 self.slow += 1
             else:
                 worst = 0.0
@@ -48,7 +49,7 @@ class ChatterMeter:
                 "force_chatter_threshold": CHATTER_FORCE,
                 "steps_judged": self.steps,
                 "steps_below_min_speed": self.slow,
-                "min_speed": CHATTER_MIN_SPEED,
+                "min_speed": self.min_speed,
                 "clean": share < 0.001}
 
 
@@ -92,7 +93,7 @@ def run_one(backend_factory, vehicle_def, run, out_dir, progress=None):
             break
         if params is None and driver.phase != drivers.SETTLE:
             params = backend.params()
-            chatter = ChatterMeter()
+            chatter = ChatterMeter(vehicle_def.get("min_speed"))
         inputs_out.row([st.t, driver.phase, inp.steering, inp.throttle, inp.braking])
         if i % every == 0:
             state_out.row(backend.record(driver.phase, inp))

@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import __version__, runner, scenarios, writer
+from . import __version__, qualify as qualification, runner, scenarios, writer
 
 HERE = Path(__file__).resolve().parent
 CATALOGUE_DIR = HERE.parent / "catalogue"
@@ -28,9 +28,12 @@ def _git_commit():
         return None
 
 
-def load_vehicles(path=None):
+def load_vehicles(path=None, enabled_only=False):
+    """Vehicles by id. `enabled_only` leaves out those marked "enabled":
+    false (with a "disabled_reason") after failing qualification."""
     with open(path or CATALOGUE_DIR / "vehicles.json") as f:
-        return {v["id"]: v for v in json.load(f)["vehicles"]}
+        vehicles = json.load(f)["vehicles"]
+    return {v["id"]: v for v in vehicles if not enabled_only or v.get("enabled", True)}
 
 
 def backend_factory(name):
@@ -56,6 +59,43 @@ in bolid-sim for every column.
 """
 
 
+# A run is skipped when its entry speed is above this share of the vehicle's
+# qualified top speed: the run-up could not reach it.
+REACHABLE = 0.9
+
+
+def _qualify_one(vdef):
+    try:
+        return qualification.qualify(vdef)
+    except Exception as e:  # a vehicle the backend cannot build or run
+        return {"vehicle": vdef["id"], "ok": False, "reasons": [str(e)],
+                "mass": float("nan"), "top_speed": 0.0, "load_ratio": float("nan")}
+
+
+def qualify_all(vdefs, jobs=1, progress=print):
+    """Qualify vehicles (in parallel processes when jobs > 1)."""
+    if jobs > 1 and len(vdefs) > 1:
+        ctx = multiprocessing.get_context("spawn")
+        with ctx.Pool(min(jobs, len(vdefs))) as pool:
+            results = []
+            for q in pool.imap_unordered(_qualify_one, vdefs):
+                _say(progress, q)
+                results.append(q)
+    else:
+        results = []
+        for v in vdefs:
+            results.append(_qualify_one(v))
+            _say(progress, results[-1])
+    order = {v["id"]: i for i, v in enumerate(vdefs)}
+    return {q["vehicle"]: q for q in sorted(results, key=lambda q: order[q["vehicle"]])}
+
+
+def _say(progress, q):
+    verdict = "ok" if q["ok"] else "FAILED: " + "; ".join(q["reasons"])
+    progress(f"  {q['vehicle']:14s} {q['mass']:8.1f} kg  top {q['top_speed']:5.1f} m/s  "
+             f"loads {q['load_ratio']:.3f}  {verdict}")
+
+
 def _work(job, progress=None):
     vdef, run, run_dir, run_id = job
     factory = backend_factory(vdef["backend"])
@@ -77,7 +117,7 @@ def generate(out, catalogue_path=None, vehicle_ids=None, only=None, progress=pri
     if not runs:
         raise ValueError("no runs selected")
     vehicles = load_vehicles()
-    vehicle_ids = vehicle_ids or list(vehicles)
+    vehicle_ids = vehicle_ids or list(load_vehicles(enabled_only=True))
     out.mkdir(parents=True, exist_ok=True)
     (out / "runs").mkdir(exist_ok=True)
 
@@ -92,16 +132,30 @@ def generate(out, catalogue_path=None, vehicle_ids=None, only=None, progress=pri
         "vehicles": {},
         "runs": [],
     }
+    progress(f"Qualifying {len(vehicle_ids)} vehicle(s)")
+    quals = qualify_all([vehicles[v] for v in vehicle_ids], jobs, progress)
+    writer.write_json(out / "qualification.json", quals)
+    manifest["skipped"] = []
     jobs_list = []
     for vid in vehicle_ids:
         vdef = vehicles[vid]
+        q = quals[vid]
+        if not q["ok"]:
+            manifest["skipped"].append({"vehicle": vid, "reason": "not qualified: " + "; ".join(q["reasons"])})
+            continue
         for run in runs:
+            if run["speed"] > REACHABLE * q["top_speed"]:
+                manifest["skipped"].append({"vehicle": vid, "run": run["run_id"],
+                                            "reason": f"entry speed {run['speed']} m/s above "
+                                                      f"{REACHABLE:.0%} of top speed {q['top_speed']:.1f} m/s"})
+                continue
             run_id = f"{vid}__{run['run_id']}"
             run_dir = out / "runs" / run_id
             run_dir.mkdir(parents=True, exist_ok=True)
             jobs_list.append((vdef, run, str(run_dir), run_id))
 
     total = len(jobs_list)
+    progress(f"{total} run(s) to simulate, {len(manifest['skipped'])} skipped")
     if jobs > 1:
         ctx = multiprocessing.get_context("spawn")
         with ctx.Pool(jobs) as pool:
@@ -133,7 +187,8 @@ def generate(out, catalogue_path=None, vehicle_ids=None, only=None, progress=pri
             snap.mkdir(parents=True, exist_ok=True)
             _snapshot(backend_factory(vdef["backend"]), vdef, run, snap)
             writer.write_json(snap / "params.json", meta["static_params"])
-            manifest["vehicles"][vid] = {"definition": vdef, "snapshot": f"vehicles/{vid}"}
+            manifest["vehicles"][vid] = {"definition": vdef, "snapshot": f"vehicles/{vid}",
+                                         "qualification": quals[vid]}
             snapped.add(vid)
     manifest["backend"] = backend_info
     writer.write_json(out / "manifest.json", manifest)

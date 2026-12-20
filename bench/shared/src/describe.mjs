@@ -14,6 +14,11 @@ const median = (xs) => {
   return s.length % 2 ? s[m] : 0.5 * (s[m - 1] + s[m]);
 };
 
+const quantile = (xs, q) => {
+  const s = Float64Array.from(xs).sort();
+  return s[Math.min(s.length - 1, Math.max(0, Math.round(q * (s.length - 1))))];
+};
+
 function* rows(run, phases = ['runup', 'manoeuvre']) {
   const { n, text } = run.state;
   for (let i = 0; i < n; i++) if (phases.includes(text.phase[i])) yield i;
@@ -103,11 +108,14 @@ export function describeVehicle(runs) {
       (perGear[c.gear[i]] ??= []).push((c.engine_rpm[i] * Math.PI) / 30 / om);
     }
     // Gears are numbered 1..N as in the dataset; a gear held too briefly to
-    // measure gets the geometric mean of its neighbours.
+    // measure gets the geometric mean of its neighbours. The 10th percentile
+    // of the engine-to-wheel ratio, not the median: behind a torque
+    // converter the ratio is larger while the converter slips, and its
+    // lowest values are the gear's own ratio.
     const top = Math.max(0, ...Object.keys(perGear).map(Number).filter((g) => perGear[g].length >= 3));
     for (let g = 1; g <= top; g++) {
       const xs = perGear[g] ?? [];
-      gears.push({ gear: g, ratio: xs.length >= 3 ? median(xs) : NaN, measured: xs.length >= 3 });
+      gears.push({ gear: g, ratio: xs.length >= 3 ? quantile(xs, 0.1) : NaN, measured: xs.length >= 3 });
     }
     for (let k = 0; k < gears.length; k++) {
       if (gears[k].measured) continue;

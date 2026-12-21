@@ -86,8 +86,11 @@ export async function fitVehicle({
   const pool = await Pool.create(jobs, { engineName, runInfos: infos, desc, scales, windows, stepHz, compareEvery });
   try {
     const idx = (pred) => windows.map((w, i) => (pred(w) ? i : -1)).filter((i) => i >= 0);
-    const fitStages = protocol.stages.filter((s) => s.fit !== false);
-    const train = Object.fromEntries(fitStages.map((s) => [s.name, idx((w) => w.stage === s.name && w.split === 'train')]));
+    const fittable = protocol.stages.filter((s) => s.fit !== false);
+    const train = Object.fromEntries(fittable.map((s) => [s.name, idx((w) => w.stage === s.name && w.split === 'train')]));
+    // A vehicle with no training runs for a stage (a slow vehicle misses the
+    // fast scenarios) skips that stage.
+    const fitStages = fittable.filter((s) => train[s.name].length > 0);
     let values = initialValues(space);
     const history = [];
     const stageBudget = Math.floor((budget * (1 - protocol.final.budget_share)) / fitStages.length);

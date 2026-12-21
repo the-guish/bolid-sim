@@ -95,9 +95,13 @@ export function describeVehicle(runs) {
     const sumFz = Object.fromEntries(WHEELS.map((n) => [n, 0]));
     const full = [...rows(ft, ['manoeuvre'])].filter((i) => c.throttle[i] > 0.99);
     for (const i of full) for (const n of WHEELS) { sumFx[n] += c[`${n}_fx`][i]; sumFz[n] += c[`${n}_fz`][i]; }
-    drive.wheels = WHEELS.filter((n) => sumFx[n] > 0.03 * sumFz[n]);
-    const tot = drive.wheels.reduce((a, n) => a + sumFx[n], 0);
-    drive.frontShare = drive.wheels.filter((n) => n[0] === 'f').reduce((a, n) => a + sumFx[n], 0) / tot;
+    // Driven axles: those whose tyres push forward at full throttle.
+    const axleFx = (a) => WHEELS.filter((n) => n[0] === a).reduce((s, n) => s + sumFx[n], 0);
+    const axleFz = (a) => WHEELS.filter((n) => n[0] === a).reduce((s, n) => s + sumFz[n], 0);
+    const driven = ['f', 'r'].filter((a) => axleFx(a) > 0.03 * axleFz(a));
+    drive.wheels = WHEELS.filter((n) => driven.includes(n[0]));
+    const tot = driven.reduce((s, a) => s + axleFx(a), 0);
+    drive.frontShare = driven.includes('f') ? axleFx('f') / tot : 0;
 
     // Overall ratio (gearbox and final drive) per gear.
     const perGear = {};

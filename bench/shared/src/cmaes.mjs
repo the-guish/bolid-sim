@@ -93,7 +93,8 @@ export async function cmaes(evaluateBatch, x0, { sigma = 0.2, budget = 600, seed
   let evals = 0;
   let gen = 0;
   const clip = (x) => x.map((v) => Math.min(1, Math.max(0, v)));
-  const [f0] = await evaluateBatch([clip(x0)]);
+  const [raw0] = await evaluateBatch([clip(x0)]);
+  const f0 = Number.isFinite(raw0) ? raw0 : Infinity;
   evals++;
   let best = { x: clip(x0), f: f0 };
 
@@ -111,7 +112,8 @@ export async function cmaes(evaluateBatch, x0, { sigma = 0.2, budget = 600, seed
       xs.push(mean.map((m, i) => m + sigma * y[i]));
     }
     const feas = xs.map(clip);
-    const fs = await evaluateBatch(feas);
+    // A loss that is not a number ranks last.
+    const fs = (await evaluateBatch(feas)).map((f) => (Number.isFinite(f) ? f : Infinity));
     evals += lambda;
     const pen = xs.map((x, k) => fs[k] + 10 * x.reduce((a, v, i) => a + (v - feas[k][i]) ** 2, 0));
     const order = pen.map((_, k) => k).sort((a, b) => pen[a] - pen[b]);

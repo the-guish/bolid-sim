@@ -85,6 +85,12 @@ describe('maths', () => {
     assert.deepEqual(a.x, b.x);
   });
 
+  test('CMA-ES ranks a loss that is not a number last', async () => {
+    const f = (x) => (x[0] > 0.8 ? NaN : (x[0] - 0.3) ** 2 + (x[1] - 0.6) ** 2);
+    const r = await cmaes(async (xs) => xs.map(f), [0.9, 0.5], { budget: 400, seed: 5 });
+    assert.ok(r.f < 1e-6, `f = ${r.f}`);
+  });
+
   test('unit box transforms', () => {
     const lin = { min: -1, max: 3, log: false };
     const log = { min: 0.01, max: 100, log: true };

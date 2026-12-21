@@ -301,6 +301,13 @@ pub unsafe extern "C" fn bolid_car_set_gear(w: *mut World, car: u32, gear: i32, 
     d.automatic = automatic != 0;
 }
 
+/// Hold the clutch open (1) or let it work (0): with it open the engine turns
+/// free of the gearbox, as with a driver's foot on the pedal.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_car_set_declutched(w: *mut World, car: u32, open: i32) {
+    (&mut (*w).cars)[car as usize].drivetrain.declutched = open != 0;
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn bolid_car_reset(w: *mut World, car: u32, state: *const f64) {
     let w = &mut *w;

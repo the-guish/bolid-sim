@@ -320,11 +320,18 @@ impl Car {
                     };
                     let mut f = cfg.static_load + cfg.spring_rate * x + damping * x_dot;
                     if x > cfg.bump_travel {
+                        // A rubber bump stop: progressive, damped, and giving
+                        // back little of what it takes (all of its force
+                        // while it compresses, a fifth as it lets go), so a
+                        // hard landing doesn't throw the car back up.
                         let over = x - cfg.bump_travel;
-                        f += 10.0
+                        let stop = 10.0
                             * cfg.spring_rate
                             * over
                             * (1.0 + over / (0.02 + 0.1 * cfg.radius));
+                        let share = 0.2 + 0.8 * clamp(0.5 + x_dot / 0.1, 0.0, 1.0);
+                        let c = 2.0 * (10.0 * cfg.spring_rate * cfg.static_load / 9.81).sqrt();
+                        f += share * stop + c * x_dot.max(0.0);
                     }
                     w.travel = x;
                     w.in_contact = true;

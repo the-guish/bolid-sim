@@ -27,7 +27,7 @@ cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite
   platforms and lose contact over an edge.
   - Suspension: linear spring with preload (the car rests at its measured
     height under its measured loads), separate bump and rebound damping,
-    a progressive bump stop, droop limited by the spring's free length,
+    a progressive, damped bump stop that gives back little of what it takes (no bounce off a hard landing), droop limited by the spring's free length,
     an anti-roll bar per axle.
   - Suspension geometry: a roll centre height per wheel and an anti-pitch
     (anti-dive, anti-squat, anti-lift) angle. The links carry part of the
@@ -83,8 +83,9 @@ for the wheel, gear or curve point; see `src/config.rs`),
 `bolid_car_sample`. A game adds its own forces with `bolid_body_add_force`
 (for the next step), sets each wheel's surface grip with
 `bolid_car_set_wheel_grip`, eases each wheel's brake with
-`bolid_car_set_wheel_brake` (an anti-lock system), and takes a car out of
-the world and back with
+`bolid_car_set_wheel_brake` (an anti-lock system), holds the clutch open
+with `bolid_car_set_declutched` (a driver at rest off the throttle), and
+takes a car out of the world and back with
 `bolid_body_set_enabled`. `bench/engines/bolid-sim-lite/` is a complete
 example.
 

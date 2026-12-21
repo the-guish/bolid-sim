@@ -219,3 +219,16 @@ fn the_host_can_ease_each_wheels_brake() {
     assert!(full < eased && eased < none, "{full} {eased} {none}");
     assert!(none > 19.0, "no brakes: {none} m/s");
 }
+
+#[test]
+fn with_the_clutch_held_open_the_engine_drives_nothing() {
+    let mut w = on("mesh", CarConfig::default(), 0.0);
+    run(&mut w, 480, HOLD);
+    w.cars[0].drivetrain.declutched = true;
+    run(&mut w, 480, FLOOR);
+    assert!(w.bodies[0].vel.length() < 0.02, "{:?}", w.bodies[0].vel);
+    assert!(w.cars[0].drivetrain.rpm() > 2000.0, "the engine revs free");
+    w.cars[0].drivetrain.declutched = false;
+    run(&mut w, 480, FLOOR);
+    assert!(w.bodies[0].vel.x > 3.0, "and pulls away once it bites");
+}

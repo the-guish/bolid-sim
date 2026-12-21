@@ -7,19 +7,23 @@
 //!   (3), angular velocity (3), world frame.
 //! - car reset: body state (13), gear, engine rpm, then each wheel's spin
 //!   speed.
-//! - car sample: body state (13), engine rpm, gear, then per wheel 7 values:
-//!   spin speed, steering angle, normal load, travel, in contact (0/1),
-//!   tyre force forward and left.
+//! - car sample: body state (13), engine rpm, gear, then per wheel 12
+//!   values: spin speed, steering angle, normal load, travel, in contact
+//!   (0/1), tyre force forward and left, the contact point's slip velocity
+//!   forward and left (along the ground), and the contact point (3).
+//! - triangle mesh: vertices as `f64` x y z, triangles as `u32` vertex
+//!   indices, three each.
 #![allow(clippy::missing_safety_doc)]
 
 use crate::body::Body;
 use crate::car::{CarConfig, CarState, Inputs};
 use crate::math::{Quat, Vec3};
+use crate::mesh::TriMesh;
 use crate::shape::{Pose, Shape};
 use crate::world::{StaticCollider, World};
 
 pub const BODY_STATE: usize = 13;
-pub const WHEEL_SAMPLE: usize = 7;
+pub const WHEEL_SAMPLE: usize = 12;
 
 unsafe fn slice<'a>(ptr: *const f64, len: usize) -> &'a [f64] {
     core::slice::from_raw_parts(ptr, len)
@@ -125,6 +129,30 @@ pub unsafe extern "C" fn bolid_world_add_static_box(
     )
 }
 
+/// Static triangle mesh (two-sided): `n_vertices` x y z values, `n_triangles`
+/// triples of vertex indices; returns the mesh index.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_add_mesh(
+    w: *mut World,
+    vertices: *const f64,
+    n_vertices: u32,
+    triangles: *const u32,
+    n_triangles: u32,
+    friction: f64,
+    restitution: f64,
+    grip: f64,
+) -> u32 {
+    let v = slice(vertices, 3 * n_vertices as usize);
+    let t = core::slice::from_raw_parts(triangles, 3 * n_triangles as usize);
+    let verts = v.chunks_exact(3).map(Vec3::from_slice).collect();
+    let tris: Vec<[u32; 3]> = t.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect();
+    let mut m = TriMesh::new(verts, &tris);
+    m.friction = friction;
+    m.restitution = restitution;
+    m.grip = grip;
+    (*w).add_mesh(m) as u32
+}
+
 /// Dynamic solid box or sphere (`radius > 0` makes a sphere); returns the body index.
 #[no_mangle]
 pub unsafe extern "C" fn bolid_world_add_body(
@@ -160,6 +188,29 @@ pub unsafe extern "C" fn bolid_body_set_state(w: *mut World, body: u32, state: *
     b.vel = Vec3::from_slice(&s[7..10]);
     b.ang_vel = Vec3::from_slice(&s[10..13]);
     b.update_inertia();
+}
+
+/// A force (world frame, N) at a point (world frame) on a body, for the next
+/// step only (forces are cleared as each step uses them).
+#[no_mangle]
+pub unsafe extern "C" fn bolid_body_add_force(
+    w: *mut World,
+    body: u32,
+    fx: f64,
+    fy: f64,
+    fz: f64,
+    px: f64,
+    py: f64,
+    pz: f64,
+) {
+    let b = &mut (&mut (*w).bodies)[body as usize];
+    b.add_force_at(Vec3::new(fx, fy, fz), Vec3::new(px, py, pz));
+}
+
+/// Take a body out of the world (no forces, contacts or motion) or put it back.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_body_set_enabled(w: *mut World, body: u32, enabled: i32) {
+    (&mut (*w).bodies)[body as usize].enabled = enabled != 0;
 }
 
 fn write_body(b: &Body, o: &mut [f64]) {
@@ -286,6 +337,20 @@ pub unsafe extern "C" fn bolid_car_sample(w: *const World, car: u32, out: *mut f
         o[k + 4] = if ws.in_contact { 1.0 } else { 0.0 };
         o[k + 5] = ws.fx;
         o[k + 6] = ws.fy;
+        o[k + 7] = if ws.in_contact { ws.vx } else { 0.0 };
+        o[k + 8] = if ws.in_contact { ws.vy } else { 0.0 };
+        o[k + 9] = ws.contact.x;
+        o[k + 10] = ws.contact.y;
+        o[k + 11] = ws.contact.z;
+    }
+}
+
+/// A wheel's grip multiplier from the surface under it (1: as the ground gives).
+#[no_mangle]
+pub unsafe extern "C" fn bolid_car_set_wheel_grip(w: *mut World, car: u32, wheel: u32, grip: f64) {
+    let c = &mut (&mut (*w).cars)[car as usize];
+    if let Some(g) = c.wheel_grip.get_mut(wheel as usize) {
+        *g = grip;
     }
 }
 

@@ -26,6 +26,8 @@ pub struct Body {
     pub restitution: f64,
     /// Bodies in the same non-zero group do not collide with each other.
     pub group: u32,
+    /// A disabled body takes no part in the world: no forces, contacts or motion.
+    pub enabled: bool,
     pub(crate) inv_inertia_world: Mat3,
 }
 
@@ -48,6 +50,7 @@ impl Body {
             friction: 0.6,
             restitution: 0.1,
             group: 0,
+            enabled: true,
             inv_inertia_world: Mat3::ZERO,
         };
         b.set_mass(mass, inertia);
@@ -106,7 +109,9 @@ impl Body {
     /// Velocities from forces and gravity over `dt` (semi-implicit Euler,
     /// with the gyroscopic term).
     pub(crate) fn integrate_velocity(&mut self, gravity: Vec3, dt: f64) {
-        if self.inv_mass == 0.0 {
+        if self.inv_mass == 0.0 || !self.enabled {
+            self.force = Vec3::ZERO;
+            self.torque = Vec3::ZERO;
             return;
         }
         self.vel += (gravity + self.force * self.inv_mass) * dt;
@@ -119,7 +124,7 @@ impl Body {
     }
 
     pub(crate) fn integrate_position(&mut self, dt: f64) {
-        if self.inv_mass == 0.0 {
+        if self.inv_mass == 0.0 || !self.enabled {
             return;
         }
         self.pos += self.vel * dt;

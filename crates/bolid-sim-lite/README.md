@@ -13,7 +13,10 @@ cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite
 ## What it simulates
 
 - **A rigid body world** at a fixed step: dynamic boxes and spheres,
-  static boxes, spheres and planes (`shape.rs`); contacts found by separating axes
+  static boxes, spheres and planes (`shape.rs`), and static triangle meshes
+  for tracks (`mesh.rs`: ground, banking, walls, ramps and bridges as
+  two-sided triangles in a grid, that wheels ride and boxes hit);
+  contacts found by separating axes
   with face clipping for boxes (`collide.rs`), solved by sequential impulses
   with Coulomb friction, restitution and speculative contacts
   (`solver.rs`). Cars can roll over and land on their roof, drive off a
@@ -34,7 +37,9 @@ cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite
     sliding value) per direction, changing with load (grip per newton
     falls as load rises), combined through a normalised slip vector so
     braking or driving in a turn costs side grip; rolling resistance.
-    Surfaces scale grip (`StaticCollider::grip`).
+    Surfaces scale grip (`StaticCollider::grip`, `TriMesh::grip`), and so
+    does the host, wheel by wheel (`Car::wheel_grip`: the surface under each
+    wheel, when the game knows it better than the ground does).
   - Wheels spin up and lock: each wheel's spin is integrated implicitly in
     the tyre's slope, which keeps stiff tyres stable at 240 Hz or lower.
   - Drivetrain (`drivetrain.rs`): engine on a torque curve with friction,
@@ -43,14 +48,14 @@ cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite
     converter that locks early); automatic or manual gearbox with shift
     time; per-wheel torque shares (open differentials) with viscous
     couplings on each axle and between axles.
-  - Aerodynamic drag.
+  - Aerodynamic drag, and downforce (or lift) at each axle.
 - **Determinism**: a fixed order of operations, `f64` throughout, no
   threads, no allocation per step once warm. WebAssembly's floating point
   is deterministic, so the same inputs give the same bits on every device.
 
 Not simulated: tyre relaxation (forces follow slip instantly), camber,
 compliance steer beyond a steering gain per wheel, wheel mass separate from
-the body, aerodynamic downforce, joints between bodies.
+the body, joints between bodies.
 
 ## Using it
 
@@ -71,11 +76,15 @@ for _ in 0..240 {
 
 From JavaScript, instantiate the `.wasm` file (it imports nothing) and use
 the C interface in `src/ffi.rs`: `bolid_world_new`, `bolid_world_add_plane`
-/ `_add_static_box` / `_add_body`, `bolid_config_new` and `bolid_config_set`
+/ `_add_static_box` / `_add_mesh` / `_add_body`, `bolid_config_new` and `bolid_config_set`
 (values by name, such as `wheel.spring_rate` or `tyre.mu_y`, with an index
 for the wheel, gear or curve point; see `src/config.rs`),
 `bolid_world_add_car`, `bolid_car_set_inputs`, `bolid_world_step`,
-`bolid_car_sample`. `bench/engines/bolid-sim-lite/` is a complete example.
+`bolid_car_sample`. A game adds its own forces with `bolid_body_add_force`
+(for the next step), sets each wheel's surface grip with
+`bolid_car_set_wheel_grip`, and takes a car out of the world and back with
+`bolid_body_set_enabled`. `bench/engines/bolid-sim-lite/` is a complete
+example.
 
 Axes are ISO 8855 (x forward, y left, z up), units SI, steering in
 [-1, 1] with positive turning left, pedals in [0, 1].

@@ -1,0 +1,201 @@
+// Cars on a triangle-mesh ground: wheels ride it, walls stop the body,
+// and the host's extras (downforce, surface grip, forces, parking a car).
+use bolid_sim_lite::mesh::TriMesh;
+use bolid_sim_lite::{CarConfig, Inputs, Quat, StaticCollider, Vec3, World};
+
+const DT: f64 = 1.0 / 240.0;
+
+/// A 200 m by 40 m strip of ground at z = 0 in 2 m squares, between walls
+/// 1.2 m high at y = ±20, and a wall across its end at x = 100.
+fn track() -> TriMesh {
+    let mut v = Vec::new();
+    let mut t = Vec::new();
+    let (nx, ny) = (100, 20);
+    for j in 0..=ny {
+        for i in 0..=nx {
+            v.push(Vec3::new(
+                i as f64 * 2.0 - 100.0,
+                j as f64 * 2.0 - 20.0,
+                0.0,
+            ));
+        }
+    }
+    let r = (nx + 1) as u32;
+    for j in 0..ny {
+        for i in 0..nx {
+            let k = j as u32 * r + i as u32;
+            t.push([k, k + 1, k + r + 1]);
+            t.push([k, k + r + 1, k + r]);
+        }
+    }
+    let mut wall = |a: Vec3, b: Vec3| {
+        let w = v.len() as u32;
+        v.extend([a, b, b + Vec3::Z * 1.2, a + Vec3::Z * 1.2]);
+        t.push([w, w + 1, w + 2]);
+        t.push([w, w + 2, w + 3]);
+    };
+    wall(Vec3::new(-100.0, 20.0, 0.0), Vec3::new(100.0, 20.0, 0.0));
+    wall(Vec3::new(100.0, -20.0, 0.0), Vec3::new(-100.0, -20.0, 0.0));
+    wall(Vec3::new(100.0, -20.0, 0.0), Vec3::new(100.0, 20.0, 0.0));
+    TriMesh::new(v, &t)
+}
+
+fn rest_height(c: &CarConfig) -> f64 {
+    c.wheels[0].radius - c.wheels[0].position.z
+}
+
+fn on(ground: &str, c: CarConfig, x: f64) -> World {
+    let mut w = World::new();
+    if ground == "mesh" {
+        w.add_mesh(track());
+    } else {
+        w.add_static(StaticCollider::ground());
+    }
+    let h = rest_height(&c);
+    w.add_car(c, Vec3::new(x, 0.0, h), Quat::IDENTITY);
+    w
+}
+
+fn run(w: &mut World, steps: usize, inputs: Inputs) {
+    for c in &mut w.cars {
+        c.inputs = inputs;
+    }
+    for _ in 0..steps {
+        w.step(DT);
+    }
+}
+
+const HOLD: Inputs = Inputs {
+    steering: 0.0,
+    throttle: 0.0,
+    braking: 1.0,
+};
+const FLOOR: Inputs = Inputs {
+    steering: 0.0,
+    throttle: 1.0,
+    braking: 0.0,
+};
+
+#[test]
+fn a_car_sits_and_drives_on_a_mesh_as_on_a_plane() {
+    let mut plane = on("plane", CarConfig::default(), -60.0);
+    let mut mesh = on("mesh", CarConfig::default(), -60.0);
+    for w in [&mut plane, &mut mesh] {
+        run(w, 960, HOLD);
+        run(w, 960, FLOOR);
+    }
+    let (p, m) = (&plane.bodies[0], &mesh.bodies[0]);
+    assert!(
+        (p.pos - m.pos).length() < 0.02,
+        "{:?} vs {:?}",
+        p.pos,
+        m.pos
+    );
+    assert!((p.vel - m.vel).length() < 0.02);
+    let load: f64 = mesh.cars[0].wheels.iter().map(|w| w.load).sum();
+    assert!(
+        (load - CarConfig::default().mass * 9.81).abs() < 0.05 * load,
+        "{load}"
+    );
+}
+
+#[test]
+fn a_wall_stops_the_car() {
+    let mut w = on("mesh", CarConfig::default(), 60.0);
+    run(&mut w, 240, HOLD);
+    run(&mut w, 240 * 8, FLOOR);
+    let b = &w.bodies[0];
+    let front = b.pos.x + CarConfig::default().chassis_half.x;
+    assert!(front < 100.1, "through the wall: nose at {front}");
+    assert!(front > 99.0, "stopped short of the wall: nose at {front}");
+    assert!(b.rot.rotate(Vec3::Z).z > 0.9, "still upright");
+}
+
+#[test]
+fn downforce_loads_the_wheels_with_speed() {
+    let mut c = CarConfig {
+        drag: 0.0,
+        ..CarConfig::default()
+    };
+    let mut plain = on("plane", c.clone(), 0.0);
+    c.lift = [0.3, 0.5];
+    let mut aero = on("plane", c, 0.0);
+    for w in [&mut plain, &mut aero] {
+        run(w, 480, HOLD);
+        let b = &mut w.bodies[0];
+        b.vel = Vec3::new(40.0, 0.0, 0.0);
+        for wh in &mut w.cars[0].wheels {
+            wh.omega = 40.0 / 0.32;
+        }
+        run(w, 120, Inputs::default());
+    }
+    let load = |w: &World, axle: usize| -> f64 {
+        w.cars[0]
+            .wheels
+            .iter()
+            .zip(&w.cars[0].config.wheels)
+            .filter(|(_, c)| c.axle == axle)
+            .map(|(w, _)| w.load)
+            .sum()
+    };
+    let v2 = aero.bodies[0].vel.x.powi(2);
+    let front = load(&aero, 0) - load(&plain, 0);
+    let rear = load(&aero, 1) - load(&plain, 1);
+    assert!(
+        (front - 0.3 * v2).abs() < 0.15 * 0.3 * v2,
+        "front {front} vs {}",
+        0.3 * v2
+    );
+    assert!(
+        (rear - 0.5 * v2).abs() < 0.15 * 0.5 * v2,
+        "rear {rear} vs {}",
+        0.5 * v2
+    );
+}
+
+#[test]
+fn the_hosts_surface_grip_scales_the_tyres() {
+    let stop = |grip: f64| {
+        let mut w = on("mesh", CarConfig::default(), -80.0);
+        run(&mut w, 480, HOLD);
+        w.bodies[0].vel = Vec3::new(20.0, 0.0, 0.0);
+        for wh in &mut w.cars[0].wheels {
+            wh.omega = 20.0 / 0.32;
+        }
+        for g in &mut w.cars[0].wheel_grip {
+            *g = grip;
+        }
+        run(&mut w, 240, HOLD);
+        w.bodies[0].vel.x
+    };
+    let (dry, wet) = (stop(1.0), stop(0.3));
+    assert!(dry < 20.0 - 5.0, "dry: {dry} m/s after a second's braking");
+    assert!(wet > dry + 3.0, "wet {wet} vs dry {dry}");
+}
+
+#[test]
+fn a_parked_car_takes_no_part() {
+    let mut w = on("mesh", CarConfig::default(), 0.0);
+    let h = rest_height(&CarConfig::default());
+    w.add_car(
+        CarConfig::default(),
+        Vec3::new(10.0, 0.0, h + 1.0),
+        Quat::IDENTITY,
+    );
+    let parked = w.cars[1].body;
+    w.bodies[parked].enabled = false;
+    run(&mut w, 480, HOLD);
+    assert_eq!(w.bodies[parked].pos, Vec3::new(10.0, 0.0, h + 1.0));
+    // a force on a parked body does nothing, and is gone when it comes back
+    w.bodies[parked].add_force_at(Vec3::new(1e6, 0.0, 0.0), Vec3::new(10.0, 0.0, h + 1.0));
+    w.step(DT);
+    assert_eq!(w.bodies[parked].vel, Vec3::ZERO);
+    w.bodies[parked].enabled = true;
+    run(&mut w, 960, HOLD);
+    let b = &w.bodies[parked];
+    assert!(
+        (b.pos.z - h).abs() < 0.05 && b.vel.length() < 0.05,
+        "{:?}",
+        b.pos
+    );
+}

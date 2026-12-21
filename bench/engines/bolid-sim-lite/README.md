@@ -30,3 +30,23 @@ shift speeds and time; axle and centre differential couplings; drag.
 
 Unlike Jolt and Rapier, nothing is added in the adapter: the engine has
 the drivetrain, anti-roll bars, rolling resistance and drag itself.
+
+## Results
+
+Fitted to the 11 reference vehicles with the default protocol (budget
+3000, seed 1): **global score 0.365**, against 0.516 for Jolt and 0.498
+for Rapier; median over all 11 vehicles 0.452 (Jolt 0.548, Rapier
+0.526). It is the best of the three on 9 of the 11 vehicles (not on `artcar`,
+0.484 against Jolt's 0.475, nor on `gator`, 0.720 against Rapier's
+0.593; both have only one or two stages of data). Stage medians: longitudinal 0.282, steady
+0.747, transient 0.185, combined 0.797.
+
+Steady cornering gains the most: tyres with load sensitivity and a slip
+curve, wheels that spin, and roll-centre load transfer bring the steady
+stage from 1.07 (Jolt) and 1.29 (Rapier) to 0.75. Fits are also quick: a
+vehicle takes 2 to 5 minutes with 2 workers, against 8 to 17 minutes with
+4 for the other two.
+
+The worst vehicle is `nissan_patrol` (0.937), as it is for every engine:
+its measured description is degenerate (a one-point torque curve, because
+Chrono's powertrain for it holds a nearly constant engine speed).

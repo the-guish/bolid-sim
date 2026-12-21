@@ -75,3 +75,31 @@ next reset.
   body, not through the suspension, so load transfer beyond what the body's
   roll and pitch put into the springs (and the anti-roll bars) is missing,
   as it is in Jolt.
+
+## Results
+
+Fitted to the 11 Chrono reference vehicles of the full generation
+(`docs/datasets.md`) with the default protocol and a budget of 3000
+evaluations per vehicle, seed 1: **global score 0.498** (median over the
+6 vehicles scored on every stage), against 0.516 for Jolt on the same
+protocol. Median NRMSE per stage, Rapier then Jolt: longitudinal 0.258 /
+0.334, steady 1.288 / 1.073, transient 0.229 / 0.355, combined 0.824 /
+0.931.
+
+Rapier wins longitudinally and in transients and loses in steady
+cornering, as its tyre model predicts:
+
+- In steady circles at low speed the side stiffness the fit needs near
+  the limit is far too soft, so the car runs at several degrees of slip
+  angle where the reference has a fraction of one and scrubs speed
+  (steady sideslip is the worst channel of any stage).
+- On the ramp steer, the reference's inside driven wheel spins up (to
+  three times road speed on `audi`); Rapier's wheels cannot, so the wheel
+  speed channels cannot follow.
+- Near the limit, small changes of grip front and rear tip the car from
+  understeer into a spin, so the steady stage's loss has cliffs: on `audi`
+  the steady stage found no better point than its start in 589
+  evaluations.
+
+The fit is about 35 % faster than Jolt's (473 s against 719 s for
+`sedan` with 4 workers).

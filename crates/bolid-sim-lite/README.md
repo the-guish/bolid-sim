@@ -2,7 +2,7 @@
 
 A small, deterministic car physics engine for games, in Rust with no
 dependencies, built for WebAssembly. It is held to 15,000 lines (counted
-after `cargo fmt`, tests included); see [Size](#size).
+after `cargo fmt`, tests included) and is about 3,650 now; see [Size](#size).
 
 ```bash
 cargo test -p bolid-sim-lite
@@ -83,8 +83,9 @@ Axes are ISO 8855 (x forward, y left, z up), units SI, steering in
 ## How well it matches the reference vehicles
 
 The bench (`bench/`) tunes it to each Project Chrono reference vehicle and
-scores it on held-out runs, next to the other engines; see `bench/README.md`
-and the engine's notes in `bench/engines/bolid-sim-lite/README.md`.
+scores it on held-out runs, next to the other engines. Its global score is
+0.365, against 0.516 for Jolt and 0.498 for Rapier (lower is better); see
+`bench/README.md` and `bench/engines/bolid-sim-lite/README.md`.
 
 ## Size
 

@@ -13,6 +13,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "pretest": "npm run build --workspaces --if-present",
     "test": "node --test --test-reporter=dot \"shared/test/*.test.mjs\" \"engines/*/test/*.test.mjs\"",
     "bench": "node shared/src/cli.mjs"
   }

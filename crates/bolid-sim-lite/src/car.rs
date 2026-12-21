@@ -191,6 +191,9 @@ pub struct Car {
     /// Grip multiplier for each wheel, set by the host (the surface under
     /// it: wet, gravel), on top of the ground's own.
     pub wheel_grip: Vec<f64>,
+    /// Share of each wheel's brake torque the host lets through (1: all;
+    /// less for an anti-lock system easing a locking wheel).
+    pub wheel_brake: Vec<f64>,
     pub drivetrain: Drivetrain,
     tyres: Vec<Tyre>,
     omega_buf: Vec<f64>,
@@ -237,6 +240,7 @@ impl Car {
             inputs: Inputs::default(),
             wheels: vec![WheelState::default(); n],
             wheel_grip: vec![1.0; n],
+            wheel_brake: vec![1.0; n],
             drivetrain,
             omega_buf: vec![0.0; n],
             fresh: true,
@@ -431,7 +435,9 @@ impl Car {
             };
             let torque = drive.torque[i] - r * w.fx - rolling;
             let mut omega = w.omega + dt * torque / inertia;
-            let brake = dt * cfg.max_brake_torque * clamp(inputs.braking, 0.0, 1.0) / inertia;
+            let brake =
+                dt * cfg.max_brake_torque * clamp(inputs.braking, 0.0, 1.0) * self.wheel_brake[i]
+                    / inertia;
             omega = if omega.abs() <= brake {
                 0.0
             } else {

@@ -354,6 +354,21 @@ pub unsafe extern "C" fn bolid_car_set_wheel_grip(w: *mut World, car: u32, wheel
     }
 }
 
+/// The share of a wheel's brake torque let through (1: all; an anti-lock
+/// system eases it while the wheel locks).
+#[no_mangle]
+pub unsafe extern "C" fn bolid_car_set_wheel_brake(
+    w: *mut World,
+    car: u32,
+    wheel: u32,
+    share: f64,
+) {
+    let c = &mut (&mut (*w).cars)[car as usize];
+    if let Some(b) = c.wheel_brake.get_mut(wheel as usize) {
+        *b = share;
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn bolid_car_wheel_count(w: *const World, car: u32) -> u32 {
     (&(*w).cars)[car as usize].wheels.len() as u32

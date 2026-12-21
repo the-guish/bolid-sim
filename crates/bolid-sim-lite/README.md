@@ -82,7 +82,9 @@ for the wheel, gear or curve point; see `src/config.rs`),
 `bolid_world_add_car`, `bolid_car_set_inputs`, `bolid_world_step`,
 `bolid_car_sample`. A game adds its own forces with `bolid_body_add_force`
 (for the next step), sets each wheel's surface grip with
-`bolid_car_set_wheel_grip`, and takes a car out of the world and back with
+`bolid_car_set_wheel_grip`, eases each wheel's brake with
+`bolid_car_set_wheel_brake` (an anti-lock system), and takes a car out of
+the world and back with
 `bolid_body_set_enabled`. `bench/engines/bolid-sim-lite/` is a complete
 example.
 

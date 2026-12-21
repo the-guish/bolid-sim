@@ -199,3 +199,23 @@ fn a_parked_car_takes_no_part() {
         b.pos
     );
 }
+
+#[test]
+fn the_host_can_ease_each_wheels_brake() {
+    let stop = |share: f64| {
+        let mut w = on("mesh", CarConfig::default(), -80.0);
+        run(&mut w, 480, HOLD);
+        w.bodies[0].vel = Vec3::new(20.0, 0.0, 0.0);
+        for wh in &mut w.cars[0].wheels {
+            wh.omega = 20.0 / 0.32;
+        }
+        for b in &mut w.cars[0].wheel_brake {
+            *b = share;
+        }
+        run(&mut w, 240, HOLD);
+        w.bodies[0].vel.x
+    };
+    let (full, eased, none) = (stop(1.0), stop(0.3), stop(0.0));
+    assert!(full < eased && eased < none, "{full} {eased} {none}");
+    assert!(none > 19.0, "no brakes: {none} m/s");
+}

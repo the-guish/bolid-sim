@@ -8,9 +8,14 @@ Version 0.0.1 holds the groundwork:
   handling manoeuvres in [Project Chrono](https://projectchrono.org) (an
   engineering multibody simulator) and writes the results as datasets. The
   engine will be fitted to reproduce these datasets.
-- **bench**, which tunes existing game physics engines (Jolt Physics first)
-  to each reference vehicle and scores them all on the same metrics: see
-  [bench/README.md](bench/README.md).
+- **bench**, which tunes game physics engines (Jolt Physics, Rapier, and
+  this repository's own) to each reference vehicle and scores them all on
+  the same metrics: see [bench/README.md](bench/README.md).
+- **bolid-sim-lite**, a small deterministic car engine in Rust (under
+  15,000 lines, no dependencies) that builds to WebAssembly: rigid bodies
+  and collisions, ray-cast cars with TMeasy-style tyres, wheel spin,
+  suspension geometry and a full drivetrain. See
+  [crates/bolid-sim-lite/README.md](crates/bolid-sim-lite/README.md).
 
 ## refgen
 
@@ -83,6 +88,17 @@ cd bench && npm install && npm test
 ```bash
 cd bench && npm run bench -- fit --engine jolt --dataset ../datasets/reference --jobs 4
 ```
+
+## crates
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo test
+cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite
+```
+
+On the bench (11 Chrono vehicles, held-out runs), bolid-sim-lite scores
+0.365, against 0.516 for Jolt and 0.498 for Rapier (lower is better).
 
 ## Licence
 

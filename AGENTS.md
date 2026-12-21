@@ -2,8 +2,9 @@
 
 bolid-sim is a standalone car physics engine project under the MIT licence.
 Version 0.0.1 has `refgen/`, the reference dataset generator (Python,
-PyChrono), and `bench/`, which fits existing engines to its datasets and
-scores them (Node). See README.md, docs/datasets.md and bench/README.md.
+PyChrono), `bench/`, which fits engines to its datasets and scores them
+(Node), and `crates/` (Rust): `bolid-sim-lite`, a small engine. See
+README.md, docs/datasets.md, bench/README.md and each crate's README.
 
 - **Standalone.** bolid-sim does not depend on, import from or name any
   particular game or app that may use it.
@@ -39,6 +40,15 @@ scores them (Node). See README.md, docs/datasets.md and bench/README.md.
   one engine its own windows, channels, weights or split.
 - **Bench results are generated, never committed** (`bench/results/`).
   Report scores on the held-out runs, not the training runs.
+- **bolid-sim-lite stays small:** under 15,000 lines of Rust after
+  `cargo fmt`, `src/` and `tests/` together. Simplify rather than grow
+  past it. It has no dependencies.
+- **Rust crates** have no dependencies unless one is clearly worth it (and
+  permissive), use `f64`, and keep a step free of allocation (each crate's
+  `tests/alloc.rs` checks it).
 - **Checks before committing:** `cd refgen && python -m pytest -q` in the
   `bolid-refgen` conda environment (refgen/environment.yml), so the Chrono
-  tests run instead of being skipped; and `cd bench && npm test`.
+  tests run instead of being skipped; `cargo fmt --check`, `cargo clippy
+  --all-targets` with no warnings and `cargo test` at the repository root;
+  and `cd bench && npm test` (which builds the crates' WebAssembly first;
+  needs the `wasm32-unknown-unknown` Rust target).

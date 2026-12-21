@@ -15,9 +15,9 @@ cargo build --release --target wasm32-unknown-unknown -p bolid-sim
 
 The world, the C interface and the car's inputs and readouts are
 bolid-sim-lite's (see its README): static planes, boxes and triangle
-meshes for tracks, per-wheel surface grip and brake share set by the host, downforce at
-each axle, forces added by the host, and cars taken out of the world and
-put back.
+meshes for tracks, per-wheel surface grip and brake share set by the
+host, a clutch it can hold open, downforce at each axle, forces added by
+the host, and cars taken out of the world and put back.
 
 ## Features
 

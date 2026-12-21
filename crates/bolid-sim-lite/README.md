@@ -27,8 +27,9 @@ cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite
   platforms and lose contact over an edge.
   - Suspension: linear spring with preload (the car rests at its measured
     height under its measured loads), separate bump and rebound damping,
-    a progressive, damped bump stop that gives back little of what it takes (no bounce off a hard landing), droop limited by the spring's free length,
-    an anti-roll bar per axle.
+    a progressive, damped bump stop that gives back little of what it
+    takes (no bounce off a hard landing), droop limited by the spring's
+    free length, an anti-roll bar per axle.
   - Suspension geometry: a roll centre height per wheel and an anti-pitch
     (anti-dive, anti-squat, anti-lift) angle. The links carry part of the
     load transfer straight to the tyres, so a higher roll centre means less

@@ -150,7 +150,10 @@ fn relaxation_delays_the_side_force_after_a_steering_step() {
 #[test]
 fn compliance_steer_against_the_side_force_gives_understeer() {
     let yaw = |c_steer: f64| {
-        let mut c = CarConfig::default();
+        let mut c = CarConfig {
+            features: Features::ALL,
+            ..CarConfig::default()
+        };
         for wh in c.wheels.iter_mut().filter(|w| w.axle == 0) {
             wh.compliance_steer = c_steer;
         }
@@ -176,7 +179,10 @@ fn compliance_steer_against_the_side_force_gives_understeer() {
 
 #[test]
 fn camber_thrust_leans_with_the_wheel() {
-    let mut c = CarConfig::default();
+    let mut c = CarConfig {
+        features: Features::ALL,
+        ..CarConfig::default()
+    };
     for wh in &mut c.wheels {
         wh.static_camber = 0.0;
         wh.camber_recovery = 0.0;

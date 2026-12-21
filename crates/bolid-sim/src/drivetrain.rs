@@ -272,10 +272,15 @@ impl Drivetrain {
         };
         if ratio == 0.0 || shifting || wt < idle * 0.95 {
             self.locked = false;
-        } else if !self.locked && self.converter && sr >= self.trans.lockup_ratio {
-            self.locked = true;
-        } else if !self.locked && !self.converter && wt >= self.launch_omega(throttle) {
-            self.locked = true;
+        } else if !self.locked {
+            // Converter: locks once it nearly couples. Clutch: once the
+            // gearbox catches up with the launch speed.
+            let catch_up = if self.converter {
+                sr >= self.trans.lockup_ratio
+            } else {
+                wt >= self.launch_omega(throttle)
+            };
+            self.locked = catch_up;
         }
 
         let mut drive = 0.0; // torque at the gearbox output

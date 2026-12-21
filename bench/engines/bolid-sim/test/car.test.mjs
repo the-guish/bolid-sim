@@ -100,7 +100,10 @@ test('cars can be built and removed many times', async () => {
 });
 
 test('feature sets parse, and switched-off features leave their parameters untuned', async () => {
-  const { parseFeatures, FEATURES } = await import('../src/features.mjs');
+  const { parseFeatures, FEATURES, DEFAULT } = await import('../src/features.mjs');
+  assert.deepEqual(FEATURES.filter((f) => parseFeatures()[f]), DEFAULT);
+  const fewer = parseFeatures('default-anti_roll');
+  assert.ok(!fewer.anti_roll && fewer.tyre_curve && !fewer.camber);
   const all = parseFeatures('all');
   assert.ok(FEATURES.every((f) => all[f]));
   const some = parseFeatures('none,wheel_spin,tyre_curve');
@@ -108,8 +111,9 @@ test('feature sets parse, and switched-off features leave their parameters untun
   const minus = parseFeatures('all-camber-relaxation');
   assert.ok(!minus.camber && !minus.relaxation && minus.converter);
   assert.throws(() => parseFeatures('warp_drive'));
-  // In this process every feature is on, so their parameters are tuned.
+  // This process fits the default set: its parameters are tuned, the others' are not.
   const space = sim.parameterSpace(saloon());
-  assert.ok(space.find((p) => p.name === 'camber_stiffness').stages.length > 0);
+  assert.ok(space.find((p) => p.name === 'load_sensitivity').stages.length > 0);
+  assert.equal(space.find((p) => p.name === 'camber_stiffness').stages.length, 0);
   assert.equal(sim.name, 'bolid-sim');
 });

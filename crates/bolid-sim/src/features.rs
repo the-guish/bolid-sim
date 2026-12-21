@@ -65,6 +65,21 @@ impl Features {
         steer_compliance: true,
         camber: true,
     };
+    /// The default set: the features that measurably improve the fit to the
+    /// reference vehicles (see the crate README). The others stay available.
+    pub const DEFAULT: Features = Features {
+        wheel_spin: true,
+        tyre_curve: true,
+        load_sensitivity: true,
+        combined_slip: true,
+        anti_roll: true,
+        link_geometry: false,
+        converter: false,
+        couplings: false,
+        relaxation: false,
+        steer_compliance: false,
+        camber: false,
+    };
     pub const NAMES: [&'static str; 11] = [
         "wheel_spin",
         "tyre_curve",
@@ -100,6 +115,6 @@ impl Features {
 
 impl Default for Features {
     fn default() -> Features {
-        Features::ALL
+        Features::DEFAULT
     }
 }

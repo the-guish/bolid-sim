@@ -197,8 +197,9 @@ mod tests {
         assert_eq!(c.engine.torque_curve, vec![(0.0, 0.0), (3000.0, 0.0)]);
         c.set("inertia", 4, 99.0).unwrap();
         assert_eq!(c.inertia.m[1][1], 99.0);
-        c.set("feature.camber", 0, 0.0).unwrap();
-        assert!(!c.features.camber && c.features.relaxation);
+        c.set("feature.camber", 0, 1.0).unwrap();
+        c.set("feature.anti_roll", 0, 0.0).unwrap();
+        assert!(c.features.camber && !c.features.anti_roll && !c.features.relaxation);
         assert_eq!(c.set("feature.nope", 0, 1.0), Err(SetError::UnknownKey));
         assert_eq!(c.set("nope", 0, 1.0), Err(SetError::UnknownKey));
         assert_eq!(c.set("wheel.radius", 9, 1.0), Err(SetError::BadIndex));

@@ -1,6 +1,6 @@
 use bolid_sim::car::CarState;
 use bolid_sim::shape::{Pose, Shape};
-use bolid_sim::{Body, CarConfig, Inputs, Quat, StaticCollider, Vec3, World};
+use bolid_sim::{Body, CarConfig, Features, Inputs, Quat, StaticCollider, Vec3, World};
 
 const DT: f64 = 1.0 / 240.0;
 const G: f64 = 9.81;
@@ -129,16 +129,17 @@ fn spins_its_wheels_on_low_grip_and_locks_them_braking_hard() {
     }
     let h = rest_height(&c);
     let mut w = world_with_car(c, h);
-    run(
-        &mut w,
-        120,
-        Inputs {
-            throttle: 1.0,
-            ..Inputs::default()
-        },
-    );
+    // Peak wheel speed over the launch (an upshift cuts the drive and lets the wheels slow).
+    w.cars[0].inputs = Inputs {
+        throttle: 1.0,
+        ..Inputs::default()
+    };
+    let mut rear: f64 = 0.0;
+    for _ in 0..120 {
+        w.step(DT);
+        rear = rear.max(w.cars[0].wheels[2].omega * w.cars[0].config.wheels[2].radius);
+    }
     let v = body(&w).vel.x;
-    let rear = w.cars[0].wheels[2].omega * w.cars[0].config.wheels[2].radius;
     assert!(rear > 2.0 * v + 1.0, "wheel speed {rear} vs road {v}");
     moving(&mut w, 20.0);
     run(
@@ -156,7 +157,10 @@ fn spins_its_wheels_on_low_grip_and_locks_them_braking_hard() {
 #[test]
 fn a_higher_roll_centre_means_less_roll_for_the_same_corner() {
     let corner = |rc: f64| {
-        let mut c = CarConfig::default();
+        let mut c = CarConfig {
+            features: Features::ALL,
+            ..CarConfig::default()
+        };
         for wh in &mut c.wheels {
             wh.roll_centre = rc;
         }

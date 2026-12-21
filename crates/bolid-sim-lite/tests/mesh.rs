@@ -232,3 +232,68 @@ fn with_the_clutch_held_open_the_engine_drives_nothing() {
     run(&mut w, 480, FLOOR);
     assert!(w.bodies[0].vel.x > 3.0, "and pulls away once it bites");
 }
+
+/// A slope falling 0.27 m per m along x (about 15°), from x = 0 to 40, in
+/// 0.5 m squares: one smooth surface.
+fn slope() -> TriMesh {
+    let mut v = Vec::new();
+    let mut t = Vec::new();
+    let (nx, ny) = (80, 20);
+    for j in 0..=ny {
+        for i in 0..=nx {
+            let x = i as f64 * 0.5;
+            v.push(Vec3::new(x, j as f64 * 0.5 - 5.0, -0.27 * x));
+        }
+    }
+    let r = (nx + 1) as u32;
+    for j in 0..ny {
+        for i in 0..nx {
+            let k = j as u32 * r + i as u32;
+            t.push([k, k + 1, k + r + 1]);
+            t.push([k, k + r + 1, k + r]);
+        }
+    }
+    TriMesh::new(v, &t)
+}
+
+#[test]
+fn only_borders_and_bends_are_sharp_edges() {
+    let m = slope();
+    let sharp = |i: usize| m.sharp[i].count_ones();
+    // inside the slope no edge is sharp; along its border a triangle has one or two
+    let inner = (0..m.triangles.len()).filter(|&i| sharp(i) == 0).count();
+    assert!(
+        inner > m.triangles.len() * 8 / 10,
+        "{inner} of {}",
+        m.triangles.len()
+    );
+    assert!((0..m.triangles.len()).all(|i| sharp(i) <= 2));
+    // a wall's top and ends are sharp
+    let w = track();
+    let walls = (w.triangles.len() - 6)..w.triangles.len();
+    assert!(walls.clone().all(|i| w.sharp[i] != 0));
+}
+
+#[test]
+fn a_box_landing_nose_first_on_a_slope_slides_on() {
+    // a 2 t box 3.5 m long, pitched 30° nose down, coming down at 8 m/s and
+    // forward at 14 m/s onto the smooth slope: it slows by friction, but the
+    // grid's lines inside the slope don't stop it like a wall
+    let mut w = World::new();
+    w.add_mesh(slope());
+    let mut b = bolid_sim_lite::Body::solid(
+        bolid_sim_lite::Shape::Box {
+            half: Vec3::new(1.74, 0.82, 0.75),
+        },
+        2000.0,
+    );
+    b.pos = Vec3::new(10.0, 0.0, -1.42);
+    b.rot = Quat::from_axis_angle(Vec3::Y, std::f64::consts::FRAC_PI_6);
+    b.vel = Vec3::new(14.0, 0.0, -8.0);
+    let i = w.add_body(b);
+    for _ in 0..48 {
+        w.step(DT);
+    }
+    let v = w.bodies[i].vel;
+    assert!(v.x > 7.0, "forward speed {:.1} m/s", v.x);
+}

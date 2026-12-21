@@ -15,7 +15,9 @@ cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite
 - **A rigid body world** at a fixed step: dynamic boxes and spheres,
   static boxes, spheres and planes (`shape.rs`), and static triangle meshes
   for tracks (`mesh.rs`: ground, banking, walls, ramps and bridges as
-  two-sided triangles in a grid, that wheels ride and boxes hit);
+  two-sided triangles in a grid, that wheels ride and boxes hit; a box
+  catches on a mesh's edges only where they are sharp, its border or a
+  bend of more than 30°, so it slides over a smooth surface's grid);
   contacts found by separating axes
   with face clipping for boxes (`collide.rs`), solved by sequential impulses
   with Coulomb friction, restitution and speculative contacts

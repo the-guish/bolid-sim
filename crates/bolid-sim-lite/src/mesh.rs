@@ -6,6 +6,12 @@
 //! finds the triangles near a ray or a body, so a query costs the same on a
 //! long track as on a short one. Building a mesh allocates; querying it
 //! does not.
+//!
+//! A box is pushed out of a triangle's edges (a wall's top against a box
+//! side) only where the edge is sharp: on the mesh's border, or where the
+//! triangle next to it bends away by more than `SHARP_BEND`. The edges
+//! inside a smooth surface (a grid over a slope) are left to the faces, so
+//! a box landing on one at an angle slides on instead of catching on them.
 
 use crate::collide::ContactPoint;
 use crate::math::Vec3;
@@ -13,6 +19,10 @@ use crate::shape::{Pose, RayHit};
 
 /// Most grid cells a mesh may have (it picks a coarser cell to stay under).
 const MAX_CELLS: usize = 1 << 20;
+/// Bend between two triangles (rad) past which their shared edge is sharp.
+pub const SHARP_BEND: f64 = core::f64::consts::FRAC_PI_6;
+/// Vertices closer than this (m) are taken as one when matching edges.
+const WELD: f64 = 1e-4;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TriMesh {
@@ -20,6 +30,8 @@ pub struct TriMesh {
     pub triangles: Vec<[u32; 3]>,
     /// Unit normal of each triangle (by its winding: a, b, c counter-clockwise).
     pub normals: Vec<Vec3>,
+    /// Which of each triangle's edges (bit k: from vertex k to k + 1) are sharp.
+    pub sharp: Vec<u8>,
     /// Friction and restitution for bodies sliding on it or hitting it.
     pub friction: f64,
     pub restitution: f64,
@@ -57,6 +69,7 @@ impl TriMesh {
             vertices,
             triangles: tris,
             normals,
+            sharp: Vec::new(),
             friction: 0.6,
             restitution: 0.1,
             grip: 1.0,
@@ -67,7 +80,56 @@ impl TriMesh {
             cell_tris: Vec::new(),
         };
         m.build_grid();
+        m.find_sharp_edges();
         m
+    }
+
+    /// Marks each edge that is on the border, shared by more than two
+    /// triangles, or bent by more than `SHARP_BEND` (vertices matched by
+    /// position, so a mesh need not share them).
+    fn find_sharp_edges(&mut self) {
+        let key = |v: Vec3| {
+            [
+                (v.x / WELD).round() as i64,
+                (v.y / WELD).round() as i64,
+                (v.z / WELD).round() as i64,
+            ]
+        };
+        // (lower vertex key, upper vertex key, triangle, edge, forward)
+        let mut edges = Vec::with_capacity(3 * self.triangles.len());
+        for i in 0..self.triangles.len() {
+            let t = self.tri(i);
+            for k in 0..3 {
+                let (p, q) = (key(t[k]), key(t[(k + 1) % 3]));
+                let forward = p <= q;
+                let (lo, hi) = if forward { (p, q) } else { (q, p) };
+                edges.push((lo, hi, i as u32, k as u8, forward));
+            }
+        }
+        edges.sort_unstable_by_key(|e| (e.0, e.1));
+        let mut sharp = vec![0u8; self.triangles.len()];
+        let cos_bend = SHARP_BEND.cos();
+        let mut s = 0;
+        while s < edges.len() {
+            let mut e = s + 1;
+            while e < edges.len() && (edges[e].0, edges[e].1) == (edges[s].0, edges[s].1) {
+                e += 1;
+            }
+            let smooth = e - s == 2 && {
+                let (a, b) = (edges[s], edges[s + 1]);
+                // consistently wound neighbours run the edge opposite ways
+                let flip = if a.4 == b.4 { -1.0 } else { 1.0 };
+                let bend = self.normals[a.2 as usize].dot(self.normals[b.2 as usize]) * flip;
+                bend > cos_bend
+            };
+            if !smooth {
+                for ed in &edges[s..e] {
+                    sharp[ed.2 as usize] |= 1 << ed.3;
+                }
+            }
+            s = e;
+        }
+        self.sharp = sharp;
     }
 
     fn tri(&self, i: usize) -> [Vec3; 3] {
@@ -258,11 +320,14 @@ impl TriMesh {
                     }
                 }
             }
-            // the triangle's edges inside the box (a wall's top against a
-            // box side): pushed out across the box face they are least deep
+            // the triangle's sharp edges inside the box (a wall's top
+            // against a box side): pushed out across the box face they are least deep
             // behind, unless that face lies along the triangle, where its
             // corners above have it
             for k in 0..3 {
+                if self.sharp[i] & (1 << k) == 0 {
+                    continue;
+                }
                 let (p, q) = ([a, b, c][k], [a, b, c][(k + 1) % 3]);
                 if let Some(cp) = segment_in_box(p, q, half, pose, margin) {
                     if cp.normal.dot(n).abs() < 0.7 {

@@ -36,8 +36,9 @@ the drivetrain, anti-roll bars, rolling resistance and drag itself.
 Fitted to the 11 reference vehicles with the default protocol (budget
 3000, seed 1): **global score 0.365**, against 0.516 for Jolt and 0.498
 for Rapier; median over all 11 vehicles 0.452 (Jolt 0.548, Rapier
-0.526). It is the best of the three on 10 of the 11 vehicles (on `artcar`,
-0.484 against Jolt's 0.475). Stage medians: longitudinal 0.282, steady
+0.526). It is the best of the three on 9 of the 11 vehicles (not on `artcar`,
+0.484 against Jolt's 0.475, nor on `gator`, 0.720 against Rapier's
+0.593; both have only one or two stages of data). Stage medians: longitudinal 0.282, steady
 0.747, transient 0.185, combined 0.797.
 
 Steady cornering gains the most: tyres with load sensitivity and a slip

@@ -1,0 +1,12 @@
+{
+  "name": "@bolid-bench/shared",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Engine-independent bench tooling: dataset reader, vehicle description, replay, loss, optimiser, report",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./*": "./src/*.mjs"
+  }
+}

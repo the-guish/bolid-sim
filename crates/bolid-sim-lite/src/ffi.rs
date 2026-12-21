@@ -1,0 +1,295 @@
+//! A plain C interface, so the engine can be used from JavaScript as a
+//! WebAssembly module (or from C). Handles are raw pointers; arrays are
+//! `f64` buffers the caller allocates with `bolid_alloc`.
+//!
+//! State layouts (all `f64`):
+//! - body state, 13 values: position (3), quaternion x y z w (4), velocity
+//!   (3), angular velocity (3), world frame.
+//! - car reset: body state (13), gear, engine rpm, then each wheel's spin
+//!   speed.
+//! - car sample: body state (13), engine rpm, gear, then per wheel 7 values:
+//!   spin speed, steering angle, normal load, travel, in contact (0/1),
+//!   tyre force forward and left.
+#![allow(clippy::missing_safety_doc)]
+
+use crate::body::Body;
+use crate::car::{CarConfig, CarState, Inputs};
+use crate::math::{Quat, Vec3};
+use crate::shape::{Pose, Shape};
+use crate::world::{StaticCollider, World};
+
+pub const BODY_STATE: usize = 13;
+pub const WHEEL_SAMPLE: usize = 7;
+
+unsafe fn slice<'a>(ptr: *const f64, len: usize) -> &'a [f64] {
+    core::slice::from_raw_parts(ptr, len)
+}
+
+unsafe fn slice_mut<'a>(ptr: *mut f64, len: usize) -> &'a mut [f64] {
+    core::slice::from_raw_parts_mut(ptr, len)
+}
+
+#[no_mangle]
+pub extern "C" fn bolid_alloc(bytes: usize) -> *mut u8 {
+    let mut v = Vec::<u64>::with_capacity(bytes.div_ceil(8).max(1));
+    let p = v.as_mut_ptr() as *mut u8;
+    core::mem::forget(v);
+    p
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_dealloc(ptr: *mut u8, bytes: usize) {
+    if !ptr.is_null() {
+        drop(Vec::<u64>::from_raw_parts(
+            ptr as *mut u64,
+            0,
+            bytes.div_ceil(8).max(1),
+        ));
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn bolid_world_new() -> *mut World {
+    Box::into_raw(Box::new(World::new()))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_free(w: *mut World) {
+    if !w.is_null() {
+        drop(Box::from_raw(w));
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_step(w: *mut World, dt: f64) {
+    (*w).step(dt);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_set_gravity(w: *mut World, x: f64, y: f64, z: f64) {
+    (*w).gravity = Vec3::new(x, y, z);
+}
+
+fn add_static(w: &mut World, shape: Shape, pose: Pose, friction: f64, grip: f64) -> u32 {
+    let mut s = StaticCollider::new(shape, pose);
+    s.friction = friction;
+    s.grip = grip;
+    w.add_static(s) as u32
+}
+
+/// Static half-space `n . p <= offset` (n is normalised here).
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_add_plane(
+    w: *mut World,
+    nx: f64,
+    ny: f64,
+    nz: f64,
+    offset: f64,
+    friction: f64,
+    grip: f64,
+) -> u32 {
+    let normal = Vec3::new(nx, ny, nz).normalized();
+    add_static(
+        &mut *w,
+        Shape::Plane { normal, offset },
+        Pose::default(),
+        friction,
+        grip,
+    )
+}
+
+/// Static box: centre, orientation, half extents.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_add_static_box(
+    w: *mut World,
+    pose: *const f64,
+    hx: f64,
+    hy: f64,
+    hz: f64,
+    friction: f64,
+    grip: f64,
+) -> u32 {
+    let p = slice(pose, 7);
+    let pose = Pose::new(
+        Vec3::from_slice(p),
+        Quat::new(p[3], p[4], p[5], p[6]).normalized(),
+    );
+    add_static(
+        &mut *w,
+        Shape::Box {
+            half: Vec3::new(hx, hy, hz),
+        },
+        pose,
+        friction,
+        grip,
+    )
+}
+
+/// Dynamic solid box or sphere (`radius > 0` makes a sphere); returns the body index.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_add_body(
+    w: *mut World,
+    mass: f64,
+    hx: f64,
+    hy: f64,
+    hz: f64,
+    radius: f64,
+) -> u32 {
+    let shape = if radius > 0.0 {
+        Shape::Sphere { radius }
+    } else {
+        Shape::Box {
+            half: Vec3::new(hx, hy, hz),
+        }
+    };
+    (*w).add_body(Body::solid(shape, mass)) as u32
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_body_get_state(w: *const World, body: u32, out: *mut f64) {
+    let b = &(&(*w).bodies)[body as usize];
+    write_body(b, slice_mut(out, BODY_STATE));
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_body_set_state(w: *mut World, body: u32, state: *const f64) {
+    let b = &mut (&mut (*w).bodies)[body as usize];
+    let s = slice(state, BODY_STATE);
+    b.pos = Vec3::from_slice(&s[0..3]);
+    b.rot = Quat::new(s[3], s[4], s[5], s[6]).normalized();
+    b.vel = Vec3::from_slice(&s[7..10]);
+    b.ang_vel = Vec3::from_slice(&s[10..13]);
+    b.update_inertia();
+}
+
+fn write_body(b: &Body, o: &mut [f64]) {
+    o[0] = b.pos.x;
+    o[1] = b.pos.y;
+    o[2] = b.pos.z;
+    o[3] = b.rot.x;
+    o[4] = b.rot.y;
+    o[5] = b.rot.z;
+    o[6] = b.rot.w;
+    o[7] = b.vel.x;
+    o[8] = b.vel.y;
+    o[9] = b.vel.z;
+    o[10] = b.ang_vel.x;
+    o[11] = b.ang_vel.y;
+    o[12] = b.ang_vel.z;
+}
+
+#[no_mangle]
+pub extern "C" fn bolid_config_new() -> *mut CarConfig {
+    Box::into_raw(Box::new(CarConfig::default()))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_config_free(c: *mut CarConfig) {
+    if !c.is_null() {
+        drop(Box::from_raw(c));
+    }
+}
+
+/// Set a config value by name (UTF-8 bytes). Returns 0, -1 for an unknown
+/// name, -2 for a bad index.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_config_set(
+    c: *mut CarConfig,
+    key: *const u8,
+    key_len: usize,
+    index: u32,
+    value: f64,
+) -> i32 {
+    let Ok(key) = core::str::from_utf8(core::slice::from_raw_parts(key, key_len)) else {
+        return -1;
+    };
+    match (*c).set(key, index as usize, value) {
+        Ok(()) => 0,
+        Err(crate::config::SetError::UnknownKey) => -1,
+        Err(crate::config::SetError::BadIndex) => -2,
+    }
+}
+
+/// Add a car built from a config (copied) at a pose (7 values); returns the car index.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_add_car(
+    w: *mut World,
+    c: *const CarConfig,
+    pose: *const f64,
+) -> u32 {
+    let p = slice(pose, 7);
+    let rot = Quat::new(p[3], p[4], p[5], p[6]).normalized();
+    (*w).add_car((*c).clone(), Vec3::from_slice(p), rot) as u32
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_car_body(w: *const World, car: u32) -> u32 {
+    (&(*w).cars)[car as usize].body as u32
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_car_set_inputs(
+    w: *mut World,
+    car: u32,
+    steering: f64,
+    throttle: f64,
+    braking: f64,
+) {
+    (&mut (*w).cars)[car as usize].inputs = Inputs {
+        steering,
+        throttle,
+        braking,
+    };
+}
+
+/// Select a gear (-1 reverse, 0 neutral, 1..) and whether the gearbox shifts by itself.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_car_set_gear(w: *mut World, car: u32, gear: i32, automatic: i32) {
+    let d = &mut (&mut (*w).cars)[car as usize].drivetrain;
+    d.shift_to(gear);
+    d.automatic = automatic != 0;
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_car_reset(w: *mut World, car: u32, state: *const f64) {
+    let w = &mut *w;
+    let c = &mut w.cars[car as usize];
+    let n = c.wheels.len();
+    let s = slice(state, BODY_STATE + 2 + n);
+    let body = &mut w.bodies[c.body];
+    let state = CarState {
+        pos: Vec3::from_slice(&s[0..3]),
+        rot: Quat::new(s[3], s[4], s[5], s[6]),
+        vel: Vec3::from_slice(&s[7..10]),
+        ang_vel: Vec3::from_slice(&s[10..13]),
+        gear: s[BODY_STATE].round() as i32,
+        rpm: s[BODY_STATE + 1],
+    };
+    c.reset(body, &state, &s[BODY_STATE + 2..]);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_car_sample(w: *const World, car: u32, out: *mut f64) {
+    let w = &*w;
+    let c = &w.cars[car as usize];
+    let n = c.wheels.len();
+    let o = slice_mut(out, BODY_STATE + 2 + WHEEL_SAMPLE * n);
+    write_body(&w.bodies[c.body], o);
+    o[BODY_STATE] = c.drivetrain.rpm();
+    o[BODY_STATE + 1] = c.drivetrain.gear as f64;
+    for (i, ws) in c.wheels.iter().enumerate() {
+        let k = BODY_STATE + 2 + WHEEL_SAMPLE * i;
+        o[k] = ws.omega;
+        o[k + 1] = ws.steer;
+        o[k + 2] = ws.load;
+        o[k + 3] = ws.travel;
+        o[k + 4] = if ws.in_contact { 1.0 } else { 0.0 };
+        o[k + 5] = ws.fx;
+        o[k + 6] = ws.fy;
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_car_wheel_count(w: *const World, car: u32) -> u32 {
+    (&(*w).cars)[car as usize].wheels.len() as u32
+}

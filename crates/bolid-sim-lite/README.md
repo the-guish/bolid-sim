@@ -1,0 +1,97 @@
+# bolid-sim-lite
+
+A small, deterministic car physics engine for games, in Rust with no
+dependencies, built for WebAssembly. It is held to 15,000 lines (counted
+after `cargo fmt`, tests included) and is about 3,650 now; see [Size](#size).
+
+```bash
+cargo test -p bolid-sim-lite
+cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite
+# -> target/wasm32-unknown-unknown/release/bolid_sim_lite.wasm (about 120 KB)
+```
+
+## What it simulates
+
+- **A rigid body world** at a fixed step: dynamic boxes and spheres,
+  static boxes, spheres and planes (`shape.rs`); contacts found by separating axes
+  with face clipping for boxes (`collide.rs`), solved by sequential impulses
+  with Coulomb friction, restitution and speculative contacts
+  (`solver.rs`). Cars can roll over and land on their roof, drive off a
+  platform and fall, and hit each other or loose boxes.
+- **Cars** (`car.rs`): one body carries the whole car's mass and inertia,
+  plus a collision box. Each wheel casts a ray along the body's down axis
+  against the statics and other bodies, so wheels follow ramps and
+  platforms and lose contact over an edge.
+  - Suspension: linear spring with preload (the car rests at its measured
+    height under its measured loads), separate bump and rebound damping,
+    a progressive bump stop, droop limited by the spring's free length,
+    an anti-roll bar per axle.
+  - Suspension geometry: a roll centre height per wheel and an anti-pitch
+    (anti-dive, anti-squat, anti-lift) angle. The links carry part of the
+    load transfer straight to the tyres, so a higher roll centre means less
+    body roll for the same lateral load transfer.
+  - Tyres (`tyre.rs`): TMeasy-style force-slip curves (initial slope, peak,
+    sliding value) per direction, changing with load (grip per newton
+    falls as load rises), combined through a normalised slip vector so
+    braking or driving in a turn costs side grip; rolling resistance.
+    Surfaces scale grip (`StaticCollider::grip`).
+  - Wheels spin up and lock: each wheel's spin is integrated implicitly in
+    the tyre's slope, which keeps stiff tyres stable at 240 Hz or lower.
+  - Drivetrain (`drivetrain.rs`): engine on a torque curve with friction,
+    idle governor, rev limiter and inertia; a torque converter with stall
+    speed, torque multiplication and a lock-up clutch (a clutch car is a
+    converter that locks early); automatic or manual gearbox with shift
+    time; per-wheel torque shares (open differentials) with viscous
+    couplings on each axle and between axles.
+  - Aerodynamic drag.
+- **Determinism**: a fixed order of operations, `f64` throughout, no
+  threads, no allocation per step once warm. WebAssembly's floating point
+  is deterministic, so the same inputs give the same bits on every device.
+
+Not simulated: tyre relaxation (forces follow slip instantly), camber,
+compliance steer beyond a steering gain per wheel, wheel mass separate from
+the body, aerodynamic downforce, joints between bodies.
+
+## Using it
+
+From Rust, build a `World`, add statics, bodies and cars, set each car's
+`inputs`, and call `world.step(dt)`:
+
+```rust
+use bolid_sim_lite::{CarConfig, Inputs, Quat, StaticCollider, Vec3, World};
+
+let mut world = World::new();
+world.add_static(StaticCollider::ground());
+let car = world.add_car(CarConfig::default(), Vec3::new(0.0, 0.0, 0.6), Quat::IDENTITY);
+world.cars[car].inputs = Inputs { steering: 0.1, throttle: 0.5, braking: 0.0 };
+for _ in 0..240 {
+    world.step(1.0 / 240.0);
+}
+```
+
+From JavaScript, instantiate the `.wasm` file (it imports nothing) and use
+the C interface in `src/ffi.rs`: `bolid_world_new`, `bolid_world_add_plane`
+/ `_add_static_box` / `_add_body`, `bolid_config_new` and `bolid_config_set`
+(values by name, such as `wheel.spring_rate` or `tyre.mu_y`, with an index
+for the wheel, gear or curve point; see `src/config.rs`),
+`bolid_world_add_car`, `bolid_car_set_inputs`, `bolid_world_step`,
+`bolid_car_sample`. `bench/engines/bolid-sim-lite/` is a complete example.
+
+Axes are ISO 8855 (x forward, y left, z up), units SI, steering in
+[-1, 1] with positive turning left, pedals in [0, 1].
+
+## How well it matches the reference vehicles
+
+The bench (`bench/`) tunes it to each Project Chrono reference vehicle and
+scores it on held-out runs, next to the other engines. Its global score is
+0.365, against 0.516 for Jolt and 0.498 for Rapier (lower is better); see
+`bench/README.md` and `bench/engines/bolid-sim-lite/README.md`.
+
+## Size
+
+The crate must stay under 15,000 lines of Rust after `cargo fmt`,
+counting `src/` and `tests/`:
+
+```bash
+cargo fmt && cat crates/bolid-sim-lite/src/*.rs crates/bolid-sim-lite/tests/*.rs | wc -l
+```

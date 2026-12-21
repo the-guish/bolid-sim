@@ -13,6 +13,7 @@ bench/
     src/cli.mjs         fit, report, describe, engines
   engines/
     jolt/             Jolt Physics, through JoltPhysics.js (@bolid-bench/jolt)
+    rapier/           Rapier, through its deterministic WebAssembly build (@bolid-bench/rapier)
     <next>/           one folder per engine, nothing engine-specific anywhere else
   results/            written by `fit` (ignored by git)
 ```
@@ -122,7 +123,7 @@ y left, z up) with its origin at the centre of mass; `kinematics.mjs`
 turns samples into the dataset's channels. Engines that are not JavaScript
 need a JavaScript or WebAssembly build, or a thin adapter that runs them
 in another process. An engine must be deterministic: the same parameters
-must give the same results (tested for Jolt in `engines/jolt/test`).
+must give the same results (each engine's `test/` checks it).
 
 Only engines under a permissive licence (MIT, BSD, Apache-2.0, zlib) may be
 added as dependencies; see `../AGENTS.md`.
@@ -132,3 +133,4 @@ added as dependencies; see `../AGENTS.md`.
 | Engine | Folder | Notes |
 |---|---|---|
 | Jolt Physics | [engines/jolt](engines/jolt/README.md) | JoltPhysics.js (WebAssembly), MIT |
+| Rapier | [engines/rapier](engines/rapier/README.md) | rapier3d deterministic build (WebAssembly), Apache-2.0; ray-cast vehicle with a drivetrain written in the adapter |

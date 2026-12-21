@@ -1,0 +1,15 @@
+{
+  "name": "@bolid-bench/rapier",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Rapier (rapier3d, deterministic WebAssembly build) adapter for the bolid-sim bench",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "dependencies": {
+    "@bolid-bench/shared": "0.0.1",
+    "@dimforge/rapier3d-deterministic-compat": "0.21.0"
+  }
+}

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/bolid-sim-lite"]
+members = ["crates/bolid-sim-lite", "crates/bolid-sim"]
 
 [profile.release]
 opt-level = 3

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { listRuns, loadRun, usableRuns } from './dataset.mjs';
 import { describeVehicle } from './describe.mjs';
-import { engineNames } from './engines.mjs';
+import { engineNames, loadEngine } from './engines.mjs';
 import { fitVehicle } from './fit.mjs';
 import { writeReport } from './report.mjs';
 
@@ -37,7 +37,9 @@ if (command === 'engines') {
 } else if (command === 'fit') {
   if (!opt.engine || !opt.dataset) throw new Error('fit needs --engine and --dataset');
   const vehicles = opt.vehicle ? opt.vehicle.split(',') : Object.keys(listRuns(opt.dataset)).sort();
-  const dir = join(opt.out, opt.engine);
+  // Results go under the engine's own name, which can differ from the
+  // folder it is loaded from (an engine can describe a variant of itself).
+  const dir = join(opt.out, (await loadEngine(opt.engine)).name);
   mkdirSync(dir, { recursive: true });
   for (const vehicle of vehicles) {
     const result = await fitVehicle({

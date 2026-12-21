@@ -1,0 +1,12 @@
+[package]
+name = "bolid-sim-lite"
+version = "0.0.1"
+edition = "2021"
+license = "MIT"
+description = "A small deterministic car physics engine for games, built for WebAssembly"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]

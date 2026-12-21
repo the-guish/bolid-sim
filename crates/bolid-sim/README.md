@@ -34,6 +34,14 @@ slips at launch and then locks. Each switch adds one model:
 | `steer_compliance` | bump (and so roll) steer, and compliance steer with side force | steering is input x gain |
 | `camber` | lean from body roll with camber recovery, static camber, camber thrust | upright wheels |
 
+## On the bench
+
+With the default features, bolid-sim's global score is **0.317**, against
+0.365 for bolid-sim-lite, 0.498 for Rapier and 0.516 for Jolt (lower is
+better; median over all 11 vehicles 0.363). For a vehicle whose
+powertrain behaves like a torque-converter automatic, switch on
+`converter` (on `hmmwv`, 1.07 to about 0.79). Details: `bench/engines/bolid-sim/README.md`.
+
 ## Default features
 
 On by default (`Features::DEFAULT`): `wheel_spin`, `tyre_curve`,

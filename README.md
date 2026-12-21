@@ -11,6 +11,10 @@ Version 0.0.1 holds the groundwork:
 - **bench**, which tunes game physics engines (Jolt Physics, Rapier, and
   this repository's own) to each reference vehicle and scores them all on
   the same metrics: see [bench/README.md](bench/README.md).
+- **bolid-sim**, the engine: deterministic, in Rust, built for
+  WebAssembly, with each vehicle model feature behind a switch and the
+  default set chosen by measuring each feature on the bench. See
+  [crates/bolid-sim/README.md](crates/bolid-sim/README.md).
 - **bolid-sim-lite**, a small deterministic car engine in Rust (under
   15,000 lines, no dependencies) that builds to WebAssembly: rigid bodies
   and collisions, ray-cast cars with TMeasy-style tyres, wheel spin,
@@ -94,11 +98,13 @@ cd bench && npm run bench -- fit --engine jolt --dataset ../datasets/reference -
 ```bash
 rustup target add wasm32-unknown-unknown
 cargo test
+cargo build --release --target wasm32-unknown-unknown -p bolid-sim
 cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite
 ```
 
-On the bench (11 Chrono vehicles, held-out runs), bolid-sim-lite scores
-0.365, against 0.516 for Jolt and 0.498 for Rapier (lower is better).
+On the bench (11 Chrono vehicles, held-out runs; lower is better)
+bolid-sim scores 0.317 and bolid-sim-lite 0.365, against 0.516 for Jolt
+and 0.498 for Rapier.
 
 ## Licence
 

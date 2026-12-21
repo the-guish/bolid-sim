@@ -14,6 +14,7 @@ bench/
   engines/
     jolt/             Jolt Physics, through JoltPhysics.js (@bolid-bench/jolt)
     rapier/           Rapier, through its deterministic WebAssembly build (@bolid-bench/rapier)
+    bolid-sim/        this repository's engine (crates/bolid-sim), as WebAssembly, any feature set
     bolid-sim-lite/   this repository's small engine (crates/bolid-sim-lite), as WebAssembly
     <next>/           one folder per engine, nothing engine-specific anywhere else
   results/            written by `fit` (ignored by git)
@@ -135,6 +136,7 @@ added as dependencies; see `../AGENTS.md`.
 |---|---|---|
 | Jolt Physics | [engines/jolt](engines/jolt/README.md) | JoltPhysics.js (WebAssembly), MIT |
 | Rapier | [engines/rapier](engines/rapier/README.md) | rapier3d deterministic build (WebAssembly), Apache-2.0; ray-cast vehicle with a drivetrain written in the adapter |
+| bolid-sim | [engines/bolid-sim](engines/bolid-sim/README.md) | this repository's engine, `crates/bolid-sim` (WebAssembly), MIT; fits any set of its feature switches |
 | bolid-sim-lite | [engines/bolid-sim-lite](engines/bolid-sim-lite/README.md) | this repository's small engine, `crates/bolid-sim-lite` (WebAssembly), MIT |
 
 Results with the default protocol, budget 3000, seed 1, on the full
@@ -144,7 +146,8 @@ generation's 11 vehicles (held-out runs; lower is better):
 |---|---:|---:|---:|---:|---:|
 | Jolt | 0.516 | 0.334 | 1.073 | 0.355 | 0.931 |
 | Rapier | 0.498 | 0.258 | 1.288 | 0.229 | 0.824 |
-| bolid-sim-lite | **0.365** | 0.282 | **0.747** | **0.185** | **0.797** |
+| bolid-sim-lite | 0.365 | 0.282 | 0.747 | 0.185 | 0.797 |
+| bolid-sim (default features) | **0.317** | 0.261 | **0.610** | **0.171** | **0.667** |
 
 Global score: median over the 6 vehicles scored on every stage; stage
 columns: median over the vehicles scored on that stage.

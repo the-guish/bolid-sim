@@ -26,6 +26,9 @@ npm run bench -- fit --engine jolt --dataset ../datasets/<name> --jobs 4
 npm run bench -- report
 ```
 
+With the default budget a vehicle takes 5 to 20 minutes with 4 worker
+threads (`--jobs`), depending on how many runs it has.
+
 `fit` writes `results/<engine>/<vehicle>.json` (the measured description,
 every parameter with its fitted value, the fitting history and the scores)
 and refreshes `results/report.md` and `results/report.json`. Options:

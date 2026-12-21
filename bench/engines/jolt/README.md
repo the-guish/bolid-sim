@@ -38,7 +38,19 @@ bound how close any tuning can get, and the fit runs into both:
   with full grip and corner with full grip at once. Braking or lifting off
   in a turn is where this shows (the `combined` stage).
 
-Jolt has a hook for both (`WheeledVehicleControllerCallbacksJS`,
+Two more show in the drivetrain:
+
+- **No torque converter.** Jolt couples engine and gearbox through a
+  clutch. Reference vehicles with a torque-converter automatic (Chrono's
+  shaft-based gearboxes, such as `nissan_patrol`) keep their engine speed
+  nearly constant while the converter slips, which a clutch does not do.
+- **Losses grow with speed only.** Jolt's engine and wheel losses are
+  damping proportional to spin speed. The adapter adds a constant rolling
+  resistance and a drag force on the body, but the fit still tends to lean
+  on the damping, and coasting from a higher speed than it was fitted on
+  then loses too much speed.
+
+Jolt has a hook for the tyre limits (`WheeledVehicleControllerCallbacksJS`,
 `OnTireMaxImpulseCallback`, which sets each wheel's friction limits every
 step). A Jolt car with its own tyre limits would be a different engine to
 the bench, so it would get its own folder (for example

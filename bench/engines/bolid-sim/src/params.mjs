@@ -28,10 +28,10 @@ export function parameterSpace(desc) {
     p('antiroll_f', 0.5, 0, 4, [S, T], { f: 'anti_roll' }),
     p('antiroll_r', 0.3, 0, 4, [S, T], { f: 'anti_roll' }),
     // Roll centre height as a share of the centre of mass height; anti-pitch as tan of the link angle.
-    p('roll_centre_f', 0.15, 0, 0.9, [S, T], { f: 'link_geometry' }),
-    p('roll_centre_r', 0.2, 0, 0.9, [S, T], { f: 'link_geometry' }),
-    p('anti_pitch_f', 0.1, 0, 1, [L], { f: 'link_geometry' }),
-    p('anti_pitch_r', 0.1, 0, 1, [L], { f: 'link_geometry' }),
+    p('roll_centre_f', 0, 0, 0.9, [S, T], { f: 'link_geometry' }),
+    p('roll_centre_r', 0, 0, 0.9, [S, T], { f: 'link_geometry' }),
+    p('anti_pitch_f', 0, 0, 1, [L], { f: 'link_geometry' }),
+    p('anti_pitch_r', 0, 0, 1, [L], { f: 'link_geometry' }),
     p('bump_travel', 0.35, 0.1, 1, []),
     p('droop_travel', 0.4, 0.1, 1, []),
     // Tyres (TMeasy-style curves, relative to the static load)
@@ -45,8 +45,8 @@ export function parameterSpace(desc) {
     p('lon_stiffness', 15, 2, 80, [L], { log: true, f: 'wheel_spin' }),
     p('lon_peak', 0.12, 0.02, 0.6, [L], { log: true, f: ['wheel_spin', 'tyre_curve'] }),
     p('lon_slide', 0.85, 0.4, 1, [L], { f: ['wheel_spin', 'tyre_curve'] }),
-    p('load_sensitivity', 0.1, 0, 0.45, [S], { f: 'load_sensitivity' }),
-    p('stiffness_load_sensitivity', 0.2, 0, 0.6, [S, T], { f: 'load_sensitivity' }),
+    p('load_sensitivity', 0, 0, 0.45, [S], { f: 'load_sensitivity' }),
+    p('stiffness_load_sensitivity', 0, 0, 0.6, [S, T], { f: 'load_sensitivity' }),
     p('rolling_resistance', Math.min(Math.max(c0, 0.005), 0.05), 0.001, 0.06, [L], { log: true }),
     // Wheels, brakes, steering
     p('wheel_inertia_scale', 1, 0.3, 3, [L, T], { log: true, f: 'wheel_spin' }),
@@ -65,12 +65,12 @@ export function parameterSpace(desc) {
     p('shift_up_scale', 1, 0.7, 1.3, [L]),
     p('shift_down_scale', 1, 0.5, 1.5, [L]),
     p('shift_time', 0.2, 0, 1, [L]),
-    p('axle_coupling', 2, 0.1, 3000, [L, S], { log: true, f: 'couplings' }),
-    p('centre_coupling', 20, 0.1, 30000, [L, S], { log: true, f: 'couplings' }),
+    p('axle_coupling', 0.1, 0.1, 3000, [L, S], { log: true, f: 'couplings' }),
+    p('centre_coupling', 0.1, 0.1, 30000, [L, S], { log: true, f: 'couplings' }),
     p('drag', c2, 0, dragMax, [L]),
     // Tyre relaxation lengths, as multiples of the wheel radius.
-    p('relaxation_x', 0.3, 0.02, 3, [L, T], { log: true, f: 'relaxation' }),
-    p('relaxation_y', 1, 0.05, 6, [T], { log: true, f: 'relaxation' }),
+    p('relaxation_x', 0.02, 0.02, 3, [L, T], { log: true, f: 'relaxation' }),
+    p('relaxation_y', 0.05, 0.05, 6, [T], { log: true, f: 'relaxation' }),
     // Steering with travel (rad/m, positive toe-in) and with side force (rad per unit of static load).
     p('bump_steer_f', 0, -0.5, 0.5, [S, T], { f: 'steer_compliance' }),
     p('bump_steer_r', 0, -0.5, 0.5, [S, T], { f: 'steer_compliance' }),
@@ -81,12 +81,16 @@ export function parameterSpace(desc) {
     p('static_camber_r', 0, -0.06, 0.06, [S], { f: 'camber' }),
     p('camber_recovery_f', 0.5, 0, 1.2, [S, T], { f: 'camber' }),
     p('camber_recovery_r', 0.5, 0, 1.2, [S, T], { f: 'camber' }),
-    p('camber_stiffness', 0.05, 0, 0.4, [S, T], { f: 'camber' }),
+    p('camber_stiffness', 0, 0, 0.4, [S, T], { f: 'camber' }),
   ];
 }
 
 // `f`: the feature(s) a parameter belongs to; it is tuned only when they are
 // all on (or any of them, with `any`), and otherwise kept at its start value.
+// A switchable feature's parameters start where the feature does nothing
+// (roll centres on the ground, no load sensitivity, no camber thrust, the
+// shortest relaxation, the loosest couplings), so turning a feature on
+// starts the fit from the car without it.
 function p(name, init, min, max, stages, { log = false, f = null, any = false } = {}) {
   const value = Math.min(Math.max(init, min), max);
   const needs = f === null ? [] : [].concat(f);

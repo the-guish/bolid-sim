@@ -3,8 +3,9 @@
 bolid-sim is a standalone car physics engine project under the MIT licence.
 Version 0.0.1 has `refgen/`, the reference dataset generator (Python,
 PyChrono), `bench/`, which fits engines to its datasets and scores them
-(Node), and `crates/` (Rust): `bolid-sim-lite`, a small engine. See
-README.md, docs/datasets.md, bench/README.md and each crate's README.
+(Node), and `crates/` (Rust): `bolid-sim`, the engine, and
+`bolid-sim-lite`, a small one. See README.md, docs/datasets.md,
+bench/README.md and each crate's README.
 
 - **Standalone.** bolid-sim does not depend on, import from or name any
   particular game or app that may use it.
@@ -43,6 +44,11 @@ README.md, docs/datasets.md, bench/README.md and each crate's README.
 - **bolid-sim-lite stays small:** under 15,000 lines of Rust after
   `cargo fmt`, `src/` and `tests/` together. Simplify rather than grow
   past it. It has no dependencies.
+- **bolid-sim grows by measured features.** Each vehicle model feature
+  sits behind a switch in `Features` (`crates/bolid-sim/src/features.rs`)
+  with a simpler fallback when off, and is measured on the bench (a
+  `BOLID_FEATURES` variant) before it becomes a default. Record what it
+  buys in the crate's README.
 - **Rust crates** have no dependencies unless one is clearly worth it (and
   permissive), use `f64`, and keep a step free of allocation (each crate's
   `tests/alloc.rs` checks it).

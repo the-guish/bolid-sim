@@ -1,0 +1,17 @@
+{
+  "name": "@bolid-bench/bolid-sim-lite",
+  "version": "0.0.1",
+  "private": true,
+  "description": "bolid-sim-lite (this repository's small Rust engine, as WebAssembly) adapter for the bolid-sim bench",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "scripts": {
+    "build": "cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite --manifest-path ../../../Cargo.toml"
+  },
+  "dependencies": {
+    "@bolid-bench/shared": "0.0.1"
+  }
+}

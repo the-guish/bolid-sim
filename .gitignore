@@ -4,3 +4,4 @@ __pycache__/
 /datasets/
 node_modules/
 /bench/results/
+/target/

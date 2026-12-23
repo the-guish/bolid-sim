@@ -305,12 +305,19 @@ impl TriMesh {
             if centre_side.abs() > r {
                 continue;
             }
-            // box corners behind (or within the margin of) the face, over the triangle
+            // box corners within the margin of the face, over the triangle, or
+            // through it: where the line from the box's centre crosses its
+            // plane is on the triangle (a corner past a wall's top or a
+            // ledge's edge is behind the plane, but not through the face)
             for &p in &corners {
                 let d = n.dot(p - a);
                 let depth = -d;
                 if depth > -margin && depth < 2.0 * thickness + margin {
-                    let q = p - n * d;
+                    let q = if depth > 0.0 {
+                        p + (pose.pos - p) * (depth / (depth + centre_side.abs()))
+                    } else {
+                        p - n * d
+                    };
                     if inside_triangle(q, a, b, c, n) {
                         out.push(ContactPoint {
                             point: p + n * (0.5 * depth),

@@ -333,6 +333,42 @@ fn a_box_with_a_corner_deep_behind_a_wall_is_eased_out_not_thrown() {
 }
 
 #[test]
+fn a_box_passes_over_the_edge_of_a_steep_drop_without_touching_it() {
+    // flat ground, then a 50° slope down: a car-sized box flying level
+    // 0.25 m above the flat has its front corners beyond the edge and its
+    // centre before it, under the slope's plane carried on upwards
+    let v = [(-50.0, 0.0), (0.0, 0.0), (8.0, -9.5), (60.0, -9.5)];
+    let points = v
+        .iter()
+        .flat_map(|&(x, z)| [Vec3::new(x, -20.0, z), Vec3::new(x, 20.0, z)])
+        .collect();
+    let faces: Vec<[u32; 3]> = (0..3u32)
+        .flat_map(|k| {
+            let a = 2 * k;
+            [[a, a + 2, a + 3], [a, a + 3, a + 1]]
+        })
+        .collect();
+    let mut w = World::new();
+    w.add_mesh(TriMesh::new(points, &faces));
+    let mut b = bolid_sim_lite::Body::solid(
+        bolid_sim_lite::Shape::Box {
+            half: Vec3::new(2.2, 0.9, 0.6),
+        },
+        1600.0,
+    );
+    b.pos = Vec3::new(-6.0, 0.0, 0.85);
+    b.vel = Vec3::new(40.0, 0.0, 0.5);
+    let i = w.add_body(b);
+    for _ in 0..(0.3 / DT) as usize {
+        w.step(DT);
+        let v = w.bodies[i].vel;
+        assert!((v.x - 40.0).abs() < 1e-9, "pushed back at {v:?}");
+        assert!(w.bodies[i].ang_vel.length() < 1e-9);
+    }
+    assert!(w.bodies[i].pos.x > 5.0);
+}
+
+#[test]
 fn a_tumbling_body_keeps_its_spin_in_the_air() {
     // the car of a race trace, thrown spinning on every axis: its spin's
     // energy grew by three quarters over a 4.5 s flight

@@ -17,7 +17,8 @@ cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite
   for tracks (`mesh.rs`: ground, banking, walls, ramps and bridges as
   two-sided triangles in a grid, that wheels ride and boxes hit; a box
   catches on a mesh's edges only where they are sharp, its border or a
-  bend of more than 30°, so it slides over a smooth surface's grid);
+  bend of more than 30°, so it slides over a smooth surface's grid, and a
+  corner past a wall's top or a ledge's edge isn't through its face);
   contacts found by separating axes
   with face clipping for boxes (`collide.rs`), solved by sequential impulses
   with Coulomb friction, restitution and speculative contacts

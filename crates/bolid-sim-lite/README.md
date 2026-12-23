@@ -21,7 +21,9 @@ cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite
   contacts found by separating axes
   with face clipping for boxes (`collide.rs`), solved by sequential impulses
   with Coulomb friction, restitution and speculative contacts
-  (`solver.rs`). Cars can roll over and land on their roof, drive off a
+  (`solver.rs`). A body caught deep inside something is eased out at 2 m/s
+  at most (`max_push`), and one turning freely in the air keeps its angular
+  momentum and its energy (`body.rs`). Cars can roll over and land on their roof, drive off a
   platform and fall, and hit each other or loose boxes.
 - **Cars** (`car.rs`): one body carries the whole car's mass and inertia,
   plus a collision box. Each wheel casts a ray along the body's down axis

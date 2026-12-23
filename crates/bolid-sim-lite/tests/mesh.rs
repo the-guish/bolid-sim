@@ -297,3 +297,62 @@ fn a_box_landing_nose_first_on_a_slope_slides_on() {
     let v = w.bodies[i].vel;
     assert!(v.x > 7.0, "forward speed {:.1} m/s", v.x);
 }
+
+/// A body's energy, J: moving, spinning and height.
+fn energy(b: &bolid_sim_lite::Body) -> f64 {
+    let r = b.rot.to_mat3();
+    let spin = b.ang_vel.dot(b.inertia.rotated(&r).mul_vec(b.ang_vel));
+    0.5 * b.mass * b.vel.dot(b.vel) + 0.5 * spin + b.mass * 9.81 * b.pos.z
+}
+
+#[test]
+fn a_box_with_a_corner_deep_behind_a_wall_is_eased_out_not_thrown() {
+    // a car-sized box at rest over a wall 1.2 m high, one end 1 m past it
+    // and below its top: it was thrown out at 60 m/s
+    let mut w = World::new();
+    w.add_mesh(track());
+    let mut b = bolid_sim_lite::Body::solid(
+        bolid_sim_lite::Shape::Box {
+            half: Vec3::new(2.2, 0.9, 0.6),
+        },
+        1600.0,
+    );
+    b.pos = Vec3::new(0.0, 18.9, 1.3);
+    b.rot = Quat::from_axis_angle(Vec3::Z, 1.5) * Quat::from_axis_angle(Vec3::Y, 0.3);
+    let start = energy(&b);
+    let i = w.add_body(b);
+    let mut fastest: f64 = 0.0;
+    for _ in 0..(3.0 / DT) as usize {
+        w.step(DT);
+        fastest = fastest.max(w.bodies[i].vel.length());
+        assert!(w.bodies[i].is_finite());
+        // the push gives it about 15 kJ (1500 kJ in the race trace this came from)
+        assert!(energy(&w.bodies[i]) < start + 20e3);
+    }
+    assert!(fastest < 6.0, "{fastest} m/s");
+}
+
+#[test]
+fn a_tumbling_body_keeps_its_spin_in_the_air() {
+    // the car of a race trace, thrown spinning on every axis: its spin's
+    // energy grew by three quarters over a 4.5 s flight
+    let mut w = World::new();
+    let inertia = bolid_sim_lite::Mat3::diagonal(Vec3::new(712.0, 2350.0, 2350.0));
+    let mut b = bolid_sim_lite::Body::new(1600.0, inertia);
+    b.ang_vel = Vec3::new(-10.2, 7.7, 0.55);
+    b.vel = Vec3::new(33.3, -2.9, 21.8);
+    let momentum = |b: &bolid_sim_lite::Body| {
+        let r = b.rot.to_mat3();
+        b.inertia.rotated(&r).mul_vec(b.ang_vel)
+    };
+    let spin = |b: &bolid_sim_lite::Body| 0.5 * b.ang_vel.dot(momentum(b));
+    let (l0, e0) = (momentum(&b), spin(&b));
+    let i = w.add_body(b);
+    for _ in 0..(4.5 / DT) as usize {
+        w.step(DT);
+    }
+    let b = &w.bodies[i];
+    assert!((momentum(b) - l0).length() < 1e-6 * l0.length());
+    let drift = spin(b) / e0 - 1.0;
+    assert!(drift.abs() < 0.01, "spin energy off by {drift}");
+}

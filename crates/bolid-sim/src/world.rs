@@ -1,4 +1,5 @@
-//! The world: static colliders, rigid bodies, cars, and the fixed step.
+//! The world: static colliders and triangle meshes, rigid bodies, cars,
+//! and the fixed step.
 //!
 //! Each step: cars compute their suspension, tyre and drive forces; bodies
 //! take forces and gravity; contacts are found and solved; bodies move.
@@ -10,6 +11,7 @@ use crate::body::Body;
 use crate::car::{Car, CarConfig};
 use crate::collide::{collide, ContactPoint};
 use crate::math::{Quat, Vec3};
+use crate::mesh::TriMesh;
 use crate::shape::{raycast, Pose, RayHit, Shape};
 use crate::solver::{solve, Contact, SolverSettings};
 
@@ -56,10 +58,17 @@ pub struct WorldHit {
     pub grip: f64,
 }
 
-/// The nearest hit along a ray against statics and bodies (except `skip`).
+/// What doesn't move: simple static colliders and triangle meshes.
+#[derive(Clone, Copy, Debug)]
+pub struct Ground<'a> {
+    pub statics: &'a [StaticCollider],
+    pub meshes: &'a [TriMesh],
+}
+
+/// The nearest hit along a ray against the ground and bodies (except `skip`).
 pub fn raycast_world(
     bodies: &[Body],
-    statics: &[StaticCollider],
+    ground: Ground,
     origin: Vec3,
     dir: Vec3,
     max_t: f64,
@@ -67,7 +76,17 @@ pub fn raycast_world(
 ) -> Option<WorldHit> {
     let mut best: Option<WorldHit> = None;
     let mut reach = max_t;
-    for s in statics {
+    for m in ground.meshes {
+        if let Some(hit) = m.raycast(origin, dir, reach) {
+            reach = hit.t;
+            best = Some(WorldHit {
+                hit,
+                body: None,
+                grip: m.grip,
+            });
+        }
+    }
+    for s in ground.statics {
         if let Some(hit) = raycast(&s.shape, &s.pose, origin, dir, reach) {
             reach = hit.t;
             best = Some(WorldHit {
@@ -78,7 +97,7 @@ pub fn raycast_world(
         }
     }
     for (j, b) in bodies.iter().enumerate() {
-        if Some(j) == skip {
+        if Some(j) == skip || !b.enabled {
             continue;
         }
         if let Some(shape) = &b.shape {
@@ -100,12 +119,14 @@ pub struct World {
     pub gravity: Vec3,
     pub bodies: Vec<Body>,
     pub statics: Vec<StaticCollider>,
+    pub meshes: Vec<TriMesh>,
     pub cars: Vec<Car>,
     pub solver: SolverSettings,
     /// Distance at which contacts are reported before the shapes touch.
     pub margin: f64,
     points: Vec<ContactPoint>,
     contacts: Vec<Contact>,
+    near: Vec<u32>,
 }
 
 impl Default for World {
@@ -120,17 +141,24 @@ impl World {
             gravity: Vec3::new(0.0, 0.0, -9.81),
             bodies: Vec::new(),
             statics: Vec::new(),
+            meshes: Vec::new(),
             cars: Vec::new(),
             solver: SolverSettings::default(),
             margin: 0.02,
             points: Vec::with_capacity(64),
             contacts: Vec::with_capacity(256),
+            near: Vec::with_capacity(256),
         }
     }
 
     pub fn add_static(&mut self, s: StaticCollider) -> usize {
         self.statics.push(s);
         self.statics.len() - 1
+    }
+
+    pub fn add_mesh(&mut self, m: TriMesh) -> usize {
+        self.meshes.push(m);
+        self.meshes.len() - 1
     }
 
     pub fn add_body(&mut self, body: Body) -> usize {
@@ -151,8 +179,14 @@ impl World {
 
     /// Advance the world by `dt` seconds.
     pub fn step(&mut self, dt: f64) {
+        let ground = Ground {
+            statics: &self.statics,
+            meshes: &self.meshes,
+        };
         for car in &mut self.cars {
-            car.update(&mut self.bodies, &self.statics, dt);
+            if self.bodies[car.body].enabled {
+                car.update(&mut self.bodies, ground, dt);
+            }
         }
         for b in &mut self.bodies {
             b.integrate_velocity(self.gravity, dt);
@@ -170,7 +204,7 @@ impl World {
         for i in 0..self.bodies.len() {
             let b = &self.bodies[i];
             let Some(shape) = b.shape else { continue };
-            if b.inv_mass == 0.0 {
+            if b.inv_mass == 0.0 || !b.enabled {
                 continue;
             }
             let pose = b.shape_pose();
@@ -192,9 +226,24 @@ impl World {
                         .push(Contact::new(None, i, *p, friction, restitution));
                 }
             }
+            if let Shape::Box { half } = shape {
+                for m in &self.meshes {
+                    self.points.clear();
+                    m.collide_box(half, &pose, margin, &mut self.near, &mut self.points);
+                    let friction = (m.friction * b.friction).sqrt();
+                    let restitution = m.restitution.max(b.restitution);
+                    for p in &self.points {
+                        self.contacts
+                            .push(Contact::new(None, i, *p, friction, restitution));
+                    }
+                }
+            }
             for j in (i + 1)..self.bodies.len() {
                 let o = &self.bodies[j];
                 let Some(other) = o.shape else { continue };
+                if !o.enabled {
+                    continue;
+                }
                 if b.group != 0 && b.group == o.group {
                     continue;
                 }

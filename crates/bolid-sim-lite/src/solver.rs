@@ -60,6 +60,10 @@ pub struct SolverSettings {
     pub iterations: usize,
     /// Share of the penetration removed per step.
     pub baumgarte: f64,
+    /// Fastest a penetration is pushed out, m/s: a body that ends up deep
+    /// inside something (a corner dropping behind a wall it lay across) is
+    /// eased out, not thrown.
+    pub max_push: f64,
     /// Penetration left alone, so resting contacts do not jitter.
     pub slop: f64,
     /// Closing speed below which contacts do not bounce.
@@ -71,6 +75,7 @@ impl Default for SolverSettings {
         SolverSettings {
             iterations: 10,
             baumgarte: 0.2,
+            max_push: 2.0,
             slop: 0.005,
             bounce_threshold: 1.0,
         }
@@ -130,7 +135,7 @@ pub fn solve(bodies: &mut [Body], contacts: &mut [Contact], s: &SolverSettings, 
         c.target = if depth < 0.0 {
             depth / dt // not touching yet: may close the gap, no more
         } else {
-            s.baumgarte * (depth - s.slop).max(0.0) / dt
+            (s.baumgarte * (depth - s.slop).max(0.0) / dt).min(s.max_push)
         };
         if vn < -s.bounce_threshold {
             c.target = c.target.max(-c.restitution * vn);

@@ -1,7 +1,7 @@
 //! bolid-sim: a deterministic car physics engine for games, whose vehicle
 //! model features can each be switched off (`features`).
 //!
-//! A fixed-step rigid body world (boxes, spheres, planes; contacts with
+//! A fixed-step rigid body world (boxes, spheres, planes, triangle meshes; contacts with
 //! friction) with ray-cast cars: suspension with anti-roll bars and
 //! roll-centre / anti-pitch geometry, TMeasy-style tyres with load
 //! sensitivity and combined slip, wheels that spin and lock, and an engine,
@@ -21,6 +21,7 @@ pub mod drivetrain;
 pub mod features;
 pub mod ffi;
 pub mod math;
+pub mod mesh;
 pub mod shape;
 pub mod solver;
 pub mod tyre;

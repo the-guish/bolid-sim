@@ -116,6 +116,9 @@ pub struct Drivetrain {
     pub gear: i32,
     /// Automatic shifting (otherwise `gear` stays where it is set).
     pub automatic: bool,
+    /// The clutch held open by the host (a driver at rest off the throttle):
+    /// the engine turns free of the gearbox, whatever the gear.
+    pub declutched: bool,
     pub engine_omega: f64,
     pub locked: bool,
     shift_left: f64,
@@ -134,6 +137,7 @@ impl Drivetrain {
             diff,
             gear: 1,
             automatic: true,
+            declutched: false,
             engine_omega: 0.0,
             locked: false,
             shift_left: 0.0,
@@ -249,7 +253,7 @@ impl Drivetrain {
         if self.automatic && self.gear > 0 {
             self.auto_shift(w_out);
         }
-        let ratio = self.ratio();
+        let ratio = if self.declutched { 0.0 } else { self.ratio() };
         let wt = ratio * w_out; // gearbox input (turbine) speed
         let throttle = throttle.clamp(0.0, 1.0);
         let shifting = self.shift_left > 0.0;

@@ -47,6 +47,9 @@ impl CarConfig {
             }
             "anti_roll" => *self.anti_roll.get_mut(index).ok_or(SetError::BadIndex)? = value,
             "drag" => self.drag = value,
+            "lift" => *self.lift.get_mut(index).ok_or(SetError::BadIndex)? = value,
+            "body_friction" => self.body_friction = value,
+            "body_restitution" => self.body_restitution = value,
             "low_speed" => self.low_speed = value,
             "axle_coupling" => self.axle_coupling = value,
             "centre_coupling" => self.centre_coupling = value,

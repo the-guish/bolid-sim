@@ -2,6 +2,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use bolid_sim::mesh::TriMesh;
 use bolid_sim::shape::Shape;
 use bolid_sim::{Body, CarConfig, Inputs, Quat, StaticCollider, Vec3, World};
 
@@ -25,6 +26,19 @@ static GLOBAL: Counting = Counting;
 fn a_warm_world_steps_without_allocating() {
     let mut w = World::new();
     w.add_static(StaticCollider::ground());
+    // and a mesh: a ramp of two triangles ahead, and a wall beside the cars
+    w.add_mesh(TriMesh::new(
+        vec![
+            Vec3::new(8.0, -5.0, 0.0),
+            Vec3::new(14.0, -5.0, 0.5),
+            Vec3::new(14.0, 9.0, 0.5),
+            Vec3::new(8.0, 9.0, 0.0),
+            Vec3::new(-20.0, 6.5, 0.0),
+            Vec3::new(40.0, 6.5, 0.0),
+            Vec3::new(40.0, 6.5, 1.2),
+        ],
+        &[[0, 1, 2], [0, 2, 3], [4, 5, 6]],
+    ));
     let c = CarConfig::default();
     let h = c.wheels[0].radius - c.wheels[0].position.z;
     w.add_car(c.clone(), Vec3::new(0.0, 0.0, h), Quat::IDENTITY);

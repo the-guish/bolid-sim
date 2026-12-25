@@ -20,7 +20,7 @@ export function loadEngine() {
 }
 
 export const BODY_STATE = 13;
-export const WHEEL_SAMPLE = 7;
+export const WHEEL_SAMPLE = 12;
 
 class Engine {
   constructor(x) {

@@ -26,6 +26,8 @@ pub struct Body {
     pub restitution: f64,
     /// Bodies in the same non-zero group do not collide with each other.
     pub group: u32,
+    /// A disabled body takes no part in the world: no forces, contacts or motion.
+    pub enabled: bool,
     pub(crate) inv_inertia_world: Mat3,
 }
 
@@ -48,6 +50,7 @@ impl Body {
             friction: 0.6,
             restitution: 0.1,
             group: 0,
+            enabled: true,
             inv_inertia_world: Mat3::ZERO,
         };
         b.set_mass(mass, inertia);
@@ -103,28 +106,40 @@ impl Body {
         self.ang_vel += self.inv_inertia_world.mul_vec((p - self.pos).cross(j));
     }
 
-    /// Velocities from forces and gravity over `dt` (semi-implicit Euler,
-    /// with the gyroscopic term).
+    /// Velocities from forces and gravity over `dt`. The turning of a body
+    /// whose inertia differs by axis (the gyroscopic part) comes with the
+    /// rotation, in `integrate_position`.
     pub(crate) fn integrate_velocity(&mut self, gravity: Vec3, dt: f64) {
-        if self.inv_mass == 0.0 {
+        if self.inv_mass == 0.0 || !self.enabled {
+            self.force = Vec3::ZERO;
+            self.torque = Vec3::ZERO;
             return;
         }
         self.vel += (gravity + self.force * self.inv_mass) * dt;
-        let r = self.rot.to_mat3();
-        let iw = self.inertia.rotated(&r);
-        let gyro = self.ang_vel.cross(iw.mul_vec(self.ang_vel));
-        self.ang_vel += self.inv_inertia_world.mul_vec(self.torque - gyro) * dt;
+        self.ang_vel += self.inv_inertia_world.mul_vec(self.torque) * dt;
         self.force = Vec3::ZERO;
         self.torque = Vec3::ZERO;
     }
 
+    /// Moves and turns the body over `dt`, keeping its angular momentum: it
+    /// turns at the angular velocity that momentum gives halfway through the
+    /// step, so a body tumbling freely neither gains nor loses spin.
     pub(crate) fn integrate_position(&mut self, dt: f64) {
-        if self.inv_mass == 0.0 {
+        if self.inv_mass == 0.0 || !self.enabled {
             return;
         }
         self.pos += self.vel * dt;
-        self.rot = self.rot.integrate(self.ang_vel, dt);
+        let momentum = self
+            .inertia
+            .rotated(&self.rot.to_mat3())
+            .mul_vec(self.ang_vel);
+        let start = self.rot;
+        self.rot = start.integrate(self.ang_vel, 0.5 * dt);
         self.update_inertia();
+        let halfway = self.inv_inertia_world.mul_vec(momentum);
+        self.rot = start.integrate(halfway, dt);
+        self.update_inertia();
+        self.ang_vel = self.inv_inertia_world.mul_vec(momentum);
     }
 
     pub fn is_finite(&self) -> bool {

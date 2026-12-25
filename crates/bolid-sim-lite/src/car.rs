@@ -13,7 +13,7 @@ use crate::drivetrain::{DiffConfig, Drivetrain, EngineConfig, TransmissionConfig
 use crate::math::{clamp, Mat3, Quat, Vec3};
 use crate::shape::Shape;
 use crate::tyre::{Tyre, TyreForce, TyreParams};
-use crate::world::{raycast_world, StaticCollider};
+use crate::world::{raycast_world, Ground};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct WheelConfig {
@@ -79,6 +79,13 @@ pub struct CarConfig {
     pub anti_roll: [f64; 2],
     /// Aerodynamic drag: force = drag x speed^2 (N s^2/m^2).
     pub drag: f64,
+    /// Aerodynamic downforce at each axle (0 front, 1 rear): force = lift x
+    /// speed^2 (N s^2/m^2) down the body's z axis, negative for lift.
+    pub lift: [f64; 2],
+    /// Friction and restitution of the body's box against the ground,
+    /// walls and other bodies.
+    pub body_friction: f64,
+    pub body_restitution: f64,
     pub engine: EngineConfig,
     pub trans: TransmissionConfig,
     /// Per wheel share of drive torque; couplings (see `DiffConfig`).
@@ -113,6 +120,9 @@ impl Default for CarConfig {
             ],
             anti_roll: [20000.0, 10000.0],
             drag: 0.4,
+            lift: [0.0, 0.0],
+            body_friction: 0.5,
+            body_restitution: 0.1,
             engine: EngineConfig::default(),
             trans: TransmissionConfig::default(),
             drive_share: vec![0.0, 0.0, 0.5, 0.5],
@@ -163,6 +173,9 @@ pub struct WheelState {
     pub grip: f64,
     /// The dynamic body under the wheel, if any.
     pub ground_body: Option<usize>,
+    /// The contact point's slip velocity along the ground: forward and left (m/s).
+    pub vx: f64,
+    pub vy: f64,
     suspension: f64,
     link: f64,
     kx: f64,
@@ -175,6 +188,12 @@ pub struct Car {
     pub body: usize,
     pub inputs: Inputs,
     pub wheels: Vec<WheelState>,
+    /// Grip multiplier for each wheel, set by the host (the surface under
+    /// it: wet, gravel), on top of the ground's own.
+    pub wheel_grip: Vec<f64>,
+    /// Share of each wheel's brake torque the host lets through (1: all;
+    /// less for an anti-lock system easing a locking wheel).
+    pub wheel_brake: Vec<f64>,
     pub drivetrain: Drivetrain,
     tyres: Vec<Tyre>,
     omega_buf: Vec<f64>,
@@ -220,6 +239,8 @@ impl Car {
             body,
             inputs: Inputs::default(),
             wheels: vec![WheelState::default(); n],
+            wheel_grip: vec![1.0; n],
+            wheel_brake: vec![1.0; n],
             drivetrain,
             omega_buf: vec![0.0; n],
             fresh: true,
@@ -233,8 +254,8 @@ impl Car {
             half: config.chassis_half,
         });
         b.shape_offset = config.chassis_offset;
-        b.friction = 0.5;
-        b.restitution = 0.1;
+        b.friction = config.body_friction;
+        b.restitution = config.body_restitution;
         b
     }
 
@@ -259,7 +280,7 @@ impl Car {
 
     /// Compute this step's suspension, tyre and drive forces, apply them to
     /// the bodies, and advance the wheels and drivetrain.
-    pub fn update(&mut self, bodies: &mut [Body], statics: &[StaticCollider], dt: f64) {
+    pub fn update(&mut self, bodies: &mut [Body], ground: Ground, dt: f64) {
         let me = self.body;
         let (pos, rot, vel, ang_vel) = {
             let b = &bodies[me];
@@ -280,7 +301,7 @@ impl Car {
             let free = cfg.static_load / cfg.spring_rate.max(1.0);
             let droop = cfg.droop_travel.min(free);
             let reach = up + droop + cfg.radius;
-            match raycast_world(bodies, statics, origin, down, reach, Some(me)) {
+            match raycast_world(bodies, ground, origin, down, reach, Some(me)) {
                 Some(hit) => {
                     let x = up - (hit.hit.t - cfg.radius);
                     let ground_vel = hit
@@ -299,17 +320,24 @@ impl Car {
                     };
                     let mut f = cfg.static_load + cfg.spring_rate * x + damping * x_dot;
                     if x > cfg.bump_travel {
+                        // A rubber bump stop: progressive, damped, and giving
+                        // back little of what it takes (all of its force
+                        // while it compresses, a fifth as it lets go), so a
+                        // hard landing doesn't throw the car back up.
                         let over = x - cfg.bump_travel;
-                        f += 10.0
+                        let stop = 10.0
                             * cfg.spring_rate
                             * over
                             * (1.0 + over / (0.02 + 0.1 * cfg.radius));
+                        let share = 0.2 + 0.8 * clamp(0.5 + x_dot / 0.1, 0.0, 1.0);
+                        let c = 2.0 * (10.0 * cfg.spring_rate * cfg.static_load / 9.81).sqrt();
+                        f += share * stop + c * x_dot.max(0.0);
                     }
                     w.travel = x;
                     w.in_contact = true;
                     w.contact = hit.hit.point;
                     w.normal = hit.hit.normal;
-                    w.grip = hit.grip;
+                    w.grip = hit.grip * self.wheel_grip[i];
                     w.ground_body = hit.body;
                     w.suspension = f;
                 }
@@ -375,6 +403,8 @@ impl Car {
                 let v = point_vel(w.contact) - ground_vel;
                 let vx = v.dot(f);
                 let vy = v.dot(left);
+                w.vx = vx;
+                w.vy = vy;
                 let d = vx.abs().max(self.config.low_speed);
                 let sx = (w.omega * cfg.radius - vx) / d;
                 let sy = -vy / d;
@@ -412,7 +442,9 @@ impl Car {
             };
             let torque = drive.torque[i] - r * w.fx - rolling;
             let mut omega = w.omega + dt * torque / inertia;
-            let brake = dt * cfg.max_brake_torque * clamp(inputs.braking, 0.0, 1.0) / inertia;
+            let brake =
+                dt * cfg.max_brake_torque * clamp(inputs.braking, 0.0, 1.0) * self.wheel_brake[i]
+                    / inertia;
             omega = if omega.abs() <= brake {
                 0.0
             } else {
@@ -443,6 +475,23 @@ impl Car {
         let speed = vel.length();
         if self.config.drag > 0.0 && speed > 1e-6 {
             bodies[me].force -= vel * (self.config.drag * speed);
+        }
+        // Downforce at each axle's centre.
+        for axle in 0..2 {
+            let k = self.config.lift[axle];
+            if k == 0.0 {
+                continue;
+            }
+            let mut at = Vec3::ZERO;
+            let mut count = 0.0;
+            for w in self.config.wheels.iter().filter(|w| w.axle == axle) {
+                at += w.position;
+                count += 1.0;
+            }
+            if count > 0.0 {
+                let p = pos + rot.rotate(at / count);
+                bodies[me].add_force_at(down * (k * speed * speed), p);
+            }
         }
     }
 }

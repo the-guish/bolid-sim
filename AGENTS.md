@@ -56,6 +56,10 @@ viewer/README.md and each crate's README.
   with a simpler fallback when off, and is measured on the bench (a
   `BOLID_FEATURES` variant) before it becomes a default. Record what it
   buys in the crate's README.
+- **Water and boats** (docs/boats.md) are `water.rs` and `boat.rs`, the same
+  in both crates. Chrono has no boats to fit, so the hull is held to
+  Savitsky's planing equations in `tests/boat.rs`: keep it within them when
+  changing the hull, and a world without water exactly as it was.
 - **Rust crates** have no dependencies unless one is clearly worth it (and
   permissive), use `f64`, and keep a step free of allocation (each crate's
   `tests/alloc.rs` checks it).

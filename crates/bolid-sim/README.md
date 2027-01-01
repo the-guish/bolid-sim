@@ -21,6 +21,9 @@ the host, how much bodies and statics bounce, cars taken out of the
 world and put back, and the last step's contacts read out (what met what,
 where, and with what impulse).
 
+Both also have open water, things that float and motorboats:
+[docs/boats.md](../../docs/boats.md).
+
 ## Features
 
 With every switch off, the car is a basic game car: rigid body,

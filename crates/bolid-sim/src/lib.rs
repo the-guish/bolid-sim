@@ -13,6 +13,7 @@
 // Physics code indexes several parallel arrays by wheel or axis.
 #![allow(clippy::needless_range_loop)]
 
+pub mod boat;
 pub mod body;
 pub mod car;
 pub mod collide;
@@ -26,11 +27,14 @@ pub mod mesh;
 pub mod shape;
 pub mod solver;
 pub mod tyre;
+pub mod water;
 pub mod world;
 
+pub use boat::{Boat, BoatConfig, BoatInputs};
 pub use body::Body;
 pub use car::{Car, CarConfig, CarState, Inputs, WheelConfig, WheelState};
 pub use features::Features;
 pub use math::{Mat3, Quat, Vec3};
 pub use shape::{Pose, Shape};
+pub use water::{Floater, Water};
 pub use world::{StaticCollider, World};

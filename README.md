@@ -23,6 +23,8 @@ Version 0.0.1 holds the groundwork:
 - **js**, both engines from JavaScript: their C interface as a world with
   methods, in one file with no dependencies that a game ships next to the
   `.wasm` file. See [js/README.md](js/README.md).
+- **Water and motorboats**, in both engines: waves, a current, buoys and
+  planing boats. See [docs/boats.md](docs/boats.md).
 - **viewer**, a page that runs textbook mechanics problems on either engine
   next to their published answers. See [viewer/README.md](viewer/README.md).
 

@@ -55,6 +55,8 @@ What a buffer holds, by position (the names are exported):
 | a body's state | `BODY_STATE`, 13 | `BODY`: a pose, velocity (3), angular velocity (3), world frame |
 | a car's reset | `carResetLength(wheels)` | `CAR_RESET`: a body state, gear, engine rpm, then each wheel's spin speed |
 | a car's sample | `carSampleLength(wheels)` | `CAR_SAMPLE`: a body state, engine rpm, gear, then `WHEEL_SAMPLE` (12) values per wheel |
+| a boat's reset | `BOAT_RESET`, 14 | a body state, then the propeller's speed (turns per second, negative astern) |
+| a boat's sample | `BOAT_SAMPLE`, 19 | `BOAT`: a reset (so a sample is one too), engine rpm, thrust, the propeller's share under water, the bottom's wet share, the wetted length |
 | contacts | `CONTACT` (11) each | `CONTACT_AT`: the body, the kind of the other thing, its index, the point (3), the normal (3), the depth, the impulse |
 
 A wheel's values in a sample (`WHEEL`): spin speed, steering angle, normal
@@ -71,6 +73,10 @@ point (3). A buffer shorter than a call needs is refused.
 | What never moves | `addPlane(nx, ny, nz, offset, friction, grip)`, `addStaticBox(pose, hx, hy, hz, friction, grip)`, `addMesh(vertices, triangles, friction, restitution, grip)`, `setStaticRestitution(index, restitution)` |
 | Bodies | `addBox(mass, hx, hy, hz)`, `addBall(mass, radius)`, `addCylinder(mass, radius, halfHeight)`, `bodyState(body, buffer)`, `setBodyState(body, buffer)`, `addForce(body, fx, fy, fz, px, py, pz)`, `setBodyEnabled(body, enabled)`, `setBodyRestitution(body, restitution)`, `setBodyFriction(body, friction)` |
 | Cars | `addCar(entries, pose)`, `carBody(car)`, `wheelCount(car)`, `setInputs(car, steering, throttle, braking)`, `setGear(car, gear, automatic)`, `setDeclutched(car, open)`, `resetCar(car, buffer)`, `sampleCar(car, buffer)`, `setWheelGrip(car, wheel, grip)`, `setWheelBrake(car, wheel, share)` |
+| Water | `setWater(level, density, currentX, currentY)`, `addWave(amplitude, length, heading, phase)`, `clearWaves()`, `waterHeight(x, y)`, `waterTime()`, `setWaterTime(time)`, `floatBody(body, drag)` |
+| Boats | `addBoat(entries, pose)`, `boatBody(boat)`, `setBoatInputs(boat, steering, throttle, trim)`, `resetBoat(boat, buffer)`, `sampleBoat(boat, buffer)` |
+
+Water and boats: [docs/boats.md](../docs/boats.md).
 
 `friction` is for bodies sliding on a surface or on each other: the square
 root of the two values multiplied counts, and a body has 0.6 until set (a

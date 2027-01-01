@@ -47,6 +47,18 @@ const RIGHT = [
   ['cannon', { gap: '0.05' }],
   ['flip', {}, { seconds: 5 }],
   ['flip', {}, { rate: 1000 }],
+  ['stop', { grip: '0.8', speed: '25' }],
+  ['stop', { grip: '0.4', speed: '14' }],
+  ['transfer', { brake: '0' }],
+  ['transfer', { brake: '0.6' }],
+  ['circle', { angle: '10' }],
+  ['circle', { angle: '28' }],
+  ['critical', { share: '0.85' }],
+  ['critical', { share: '0.95' }],
+  ['critical', { share: '1.05' }],
+  ['critical', { share: '1.15' }],
+  ['tip', { height: '0.9' }],
+  ['tip', { height: '1.1' }],
 ];
 
 for (const build of BUILDS) {

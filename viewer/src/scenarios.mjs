@@ -11,7 +11,12 @@
 //     reading()        { what, expected, got, ok }: ok is true, false, or null while it is too early to say
 //     trails           things whose path is drawn (optional)
 //     lines            paths to compare with: arrays of points (optional)
+//     car              the car to follow, over a grid of 2 m (optional), and with it:
+//       still, width   a place to look at instead, and how wide
+//       behind         true to turn with the car
+//       loads          true to draw each wheel's load
 
+import { CARS } from './cars.mjs';
 import { add, between, cross, length, LEVEL, scale, turned } from './maths.mjs';
 
 const G = 9.81;
@@ -344,7 +349,8 @@ function freeBox(half, spin) {
   };
 }
 
-export const SCENARIOS = [logs, pi, tower, turntable, dome, cue, cannon, flip];
+export const GROUPS = { Bodies: [logs, pi, tower, turntable, dome, cue, cannon, flip], Cars: CARS };
+export const SCENARIOS = Object.values(GROUPS).flat();
 
 // What a scenario's options are until someone changes them.
 export const defaults = (scenario) => Object.fromEntries(Object.entries(scenario.options).map(([key, o]) => [key, o.value]));

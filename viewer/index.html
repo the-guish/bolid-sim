@@ -24,6 +24,8 @@
   p { margin: 0 0 6px; max-width: 72ch; }
   nav { display: flex; flex-direction: column; }
   nav a { color: inherit; text-decoration: none; padding: 7px 10px; border-radius: 6px; }
+  nav strong { font-size: 13px; font-weight: 600; color: var(--quiet); padding: 10px 10px 4px; }
+  nav strong:first-child { padding-top: 0; }
   nav a:hover { background: var(--panel); }
   nav a[aria-current] { background: var(--ink); color: var(--page); }
   a { color: inherit; }
@@ -32,8 +34,9 @@
     display: block; width: 100%; height: min(48vh, 480px); margin: 14px 0; touch-action: none; cursor: grab;
     background: var(--panel); border: 1px solid var(--rule); border-radius: 8px;
     --still: #a9adb0; --cloth: #7d9c86; --a: #4f7fb0; --b: #d98b3a; --exact: #b9bcbe; --edge: #22262b;
-    --line: light-dark(#1d2024, #f2f2ee); --trail: #d98b3a;
+    --line: #1d2024; --trail: #d98b3a; --tyre: #4a4f55; --glass: #b9cbdb; --load: #d98b3a; --grid: #e0e1dc; /* plain colours: the canvas reads them as they are */
   }
+  @media (prefers-color-scheme: dark) { canvas { --line: #f2f2ee; --grid: #3a3f45; } }
   .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; }
   .controls + .controls { margin-top: 12px; }
   #options { display: contents; }
@@ -51,6 +54,7 @@
   @media (max-width: 760px) {
     main { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 16px; }
     nav { flex-direction: row; flex-wrap: wrap; }
+    nav strong { width: 100%; }
     canvas { height: 44vh; }
     dl { grid-template-columns: 1fr 1fr; gap: 10px 20px; }
   }

@@ -58,7 +58,14 @@ export class Picture {
     return [this.canvas.clientWidth / 2 + this.zoom * dot(d, this.right), this.canvas.clientHeight / 2 - this.zoom * dot(d, this.up)];
   }
 
-  draw(stage, { trails, lines }, view) {
+  // How near the eye a thing is. A wheel goes before or after its car's body
+  // by the side it is on; the cabin, just after it.
+  near({ p, beside }) {
+    if (!beside) return dot(p, this.eye);
+    return dot(beside.body.p, this.eye) + 1e-6 + 5 * beside.side * dot(rotate(beside.body.q, [0, 1, 0]), this.eye);
+  }
+
+  draw(stage, { trails, lines, grid, loads }, view) {
     const { canvas, pen } = this;
     const dense = window.devicePixelRatio || 1;
     const [w, h] = [Math.round(canvas.clientWidth * dense), Math.round(canvas.clientHeight * dense)];
@@ -69,13 +76,29 @@ export class Picture {
     pen.setTransform(dense, 0, 0, dense, 0, 0);
     pen.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
     pen.lineJoin = 'round';
-    const order = [...stage.things].sort((a, b) => a.layer - b.layer || dot(a.p, this.eye) - dot(b.p, this.eye));
-    const still = order.findIndex((t) => t.layer > 0);
+    if (grid) this.grid(grid, view);
+    const order = [...stage.things].sort((a, b) => a.layer - b.layer || this.near(a) - this.near(b));
+    const first = order.findIndex((t) => t.layer > 0);
     order.forEach((thing, i) => {
-      if (i === still) this.paths(trails, lines); // over what is still, under what moves
+      if (i === first) this.paths(trails, lines); // over what is still, under what moves
       if (thing.shape.ball) this.ball(thing);
       else this.solid(thing);
     });
+    for (const { p, load } of loads) {
+      const from = add(p, [0, 0, 1.4]);
+      this.line([from, add(from, [0, 0, load / 6000])], 'load', [], 9); // 6000 N to the metre
+      this.line([add(from, [-0.15, 0, 0]), add(from, [0.15, 0, 0])], 'line', []);
+    }
+  }
+
+  // The ground's squares around what is looked at.
+  grid(size, { centre, width }) {
+    const [x, y] = centre.map((n) => Math.round(n / size));
+    const n = Math.ceil(width / size);
+    for (let i = -n; i <= n; i++) {
+      this.line([[(x + i) * size, (y - n) * size, 0], [(x + i) * size, (y + n) * size, 0]], 'grid', [], 1);
+      this.line([[(x - n) * size, (y + i) * size, 0], [(x + n) * size, (y + i) * size, 0]], 'grid', [], 1);
+    }
   }
 
   paths(trails, lines) {
@@ -83,13 +106,13 @@ export class Picture {
     for (const trail of trails) this.line(trail, 'trail', []);
   }
 
-  line(points, colour, dashes) {
+  line(points, colour, dashes, width = 2) {
     const { pen } = this;
     pen.beginPath();
     for (const p of points) pen.lineTo(...this.place(p));
     pen.setLineDash(dashes);
     pen.strokeStyle = this.colour(colour);
-    pen.lineWidth = 2;
+    pen.lineWidth = width;
     pen.stroke();
     pen.setLineDash([]);
   }

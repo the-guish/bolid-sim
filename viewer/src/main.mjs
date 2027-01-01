@@ -2,7 +2,7 @@
 
 import { loadEngine } from '../../js/bolid.mjs';
 import { Picture } from './draw.mjs';
-import { defaults, SCENARIOS } from './scenarios.mjs';
+import { defaults, GROUPS, SCENARIOS } from './scenarios.mjs';
 import { Stage } from './stage.mjs';
 
 const BUILDS = { 'bolid-sim': 'bolid_sim', 'bolid-sim-lite': 'bolid_sim_lite' };
@@ -41,7 +41,7 @@ function pick(id) {
   scenario = SCENARIOS.find((s) => s.id === id) ?? SCENARIOS[0];
   options = defaults(scenario);
   view = { ...scenario.view };
-  for (const a of $('scenarios').children) a.toggleAttribute('aria-current', a.hash === `#${scenario.id}`);
+  for (const a of $('scenarios').querySelectorAll('a')) a.toggleAttribute('aria-current', a.hash === `#${scenario.id}`);
   $('title').textContent = scenario.title;
   $('text').textContent = scenario.text;
   $('source').textContent = scenario.source.name;
@@ -79,7 +79,9 @@ function step() {
 }
 
 function show() {
-  picture.draw(stage, { trails: trails.map((t) => t.points), lines: run.lines ?? [] }, view);
+  const { car } = run;
+  const marks = { trails: trails.map((t) => t.points), lines: run.lines ?? [], grid: car ? 2 : 0, loads: run.loads ? car.wheels : [] };
+  picture.draw(stage, marks, car ? { ...view, ...following(car) } : view);
   const { what, expected, got, ok } = run.reading();
   $('what').textContent = what;
   $('expected').textContent = expected;
@@ -87,6 +89,13 @@ function show() {
   $('verdict').textContent = ok === null ? 'running…' : ok ? 'matches' : 'does not match';
   $('verdict').dataset.ok = ok;
   $('time').textContent = `${stage.time.toFixed(2)} s of ${scenario.seconds} s`;
+}
+
+// Where to look from to keep a car in sight.
+function following({ p, q }) {
+  const [x, y] = run.still ?? p;
+  const heading = run.behind ? Math.atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] ** 2 + q[2] ** 2)) : 0;
+  return { centre: [x + view.centre[0], y + view.centre[1], view.centre[2]], width: run.width ?? view.width, yaw: view.yaw + (heading * 180) / Math.PI };
 }
 
 let last = performance.now();
@@ -112,7 +121,12 @@ function failed(error) {
   $('verdict').dataset.ok = false;
 }
 
-$('scenarios').append(...SCENARIOS.map(({ id, title }) => Object.assign(document.createElement('a'), { href: `#${id}`, textContent: title })));
+for (const [group, scenarios] of Object.entries(GROUPS)) {
+  $('scenarios').append(
+    Object.assign(document.createElement('strong'), { textContent: group }),
+    ...scenarios.map(({ id, title }) => Object.assign(document.createElement('a'), { href: `#${id}`, textContent: title })),
+  );
+}
 for (const id of ['engine', 'rate']) {
   $(id).addEventListener('change', () => {
     play(true);

@@ -14,6 +14,12 @@ export function turned(axis, angle) {
   return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(angle / 2)];
 }
 
+// One turn after another: b first, then a.
+export function after(a, b) {
+  const [x, y, z] = add(add(cross(a, b), a, b[3]), b, a[3]);
+  return [x, y, z, a[3] * b[3] - dot(a, b)];
+}
+
 // A vector of the body's frame, in the world's.
 export function rotate(q, v) {
   const t = scale(cross(q, v), 2);

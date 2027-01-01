@@ -1,0 +1,59 @@
+# viewer: textbook problems, drawn
+
+Eight mechanics problems with a published answer, run by bolid-sim or
+bolid-sim-lite in a browser. Each shows the answer, what the engine gets,
+and a link to the source.
+
+```bash
+cd viewer && npm start
+```
+
+It builds both engines' WebAssembly (needs the `wasm32-unknown-unknown` Rust
+target) and serves the page at http://localhost:8123 (`PORT` changes it), to
+this computer only. There is nothing to install.
+
+Change the engine, its steps per second and the problem's own numbers, slow
+it down, or go one step at a time. Drag the picture to look from elsewhere.
+
+## The problems
+
+What both engines do at 240 steps a second:
+
+| Problem | Published answer | The engines |
+|---|---|---|
+| `logs`, three stacked logs | stand if friction is at least 2 − √3 between logs and a third of that on the floor | right on both sides of both limits |
+| `pi`, counting π | 3, 31 and 314 collisions for mass ratios 1, 100 and 10 000 | 3 and 31; **58** instead of 314 (right from 1000 steps a second) |
+| `tower`, leaning tower of blocks | stands up to an overhang of 1/2 + 1/4 + 1/6… of a block | **creeps and falls**, see below |
+| `turntable`, a ball on a turntable | circles at 2/7 of the table's rate | right |
+| `dome`, a ball coming off a fixed ball | leaves at cos θ = 10/17 rolling, 2/3 sliding | right, within 0.2° |
+| `cue`, a billiard ball with spin | ends at 5/7 of its velocity and 2/7 of its spin's | right |
+| `cannon`, a small ball on a big one | leaves at 2.64 times its landing speed | right with 5 cm between them; **1.0** with 1 mm |
+| `flip`, the flipping box | Euler's equations | right for 5 s; **lost** by 20 s (right from 1000 steps a second) |
+
+Piles of blocks creep sideways. When each falls (a dash: still standing
+after 40 s, though it should not have moved at all):
+
+| Overhang, of the limit | 3 blocks, 240 Hz | 5 blocks, 240 Hz | 3 blocks, 2000 Hz | 5 blocks, 2000 Hz |
+|---|---:|---:|---:|---:|
+| none, straight up | – | 30 s | – | – |
+| 80 % | 37 s | 9 s | – | – |
+| 90 % | 31 s | 7 s | – | – |
+| 97 % | 0.9 s | 0.5 s | 2.9 s | 1.2 s |
+
+## The files
+
+- `src/scenarios.mjs`: the problems. Each puts its bodies on a stage and
+  measures them. No drawing, so the tests run them in Node.
+- `src/stage.mjs`: a world, through `../js/bolid.mjs`, and what stands in it.
+- `src/draw.mjs`, `src/main.mjs`, `index.html`: the page.
+- `serve.mjs`: serves the page and the two `.wasm` files, nothing else.
+
+To add a problem, add it to `SCENARIOS` with the link its answer comes from,
+and a line to the tests for each thing the engines get right. What they get
+wrong goes in the tables above.
+
+## Tests
+
+```bash
+cd viewer && npm test
+```

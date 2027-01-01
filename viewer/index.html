@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bolid-sim viewer</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f6f6f3, #17191c);
+    --panel: light-dark(#ffffff, #202327);
+    --ink: light-dark(#1d2024, #e8e8e4);
+    --quiet: light-dark(#5d636b, #a2a8b0);
+    --rule: light-dark(#d9dad5, #363a40);
+    --good: light-dark(#1c6b3a, #7fd09b);
+    --bad: light-dark(#a8321f, #f29a87);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+  main { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; max-width: 1180px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 15px; margin: 0 0 12px; }
+  h2 { font-size: 22px; line-height: 1.25; margin: 0 0 6px; }
+  p { margin: 0 0 6px; max-width: 72ch; }
+  nav { display: flex; flex-direction: column; }
+  nav a { color: inherit; text-decoration: none; padding: 7px 10px; border-radius: 6px; }
+  nav a:hover { background: var(--panel); }
+  nav a[aria-current] { background: var(--ink); color: var(--page); }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  canvas {
+    display: block; width: 100%; height: min(48vh, 480px); margin: 14px 0; touch-action: none; cursor: grab;
+    background: var(--panel); border: 1px solid var(--rule); border-radius: 8px;
+    --still: #a9adb0; --cloth: #7d9c86; --a: #4f7fb0; --b: #d98b3a; --exact: #b9bcbe; --edge: #22262b;
+    --line: light-dark(#1d2024, #f2f2ee); --trail: #d98b3a;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; }
+  .controls + .controls { margin-top: 12px; }
+  #options { display: contents; }
+  label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--quiet); }
+  select, button { font: inherit; font-size: 15px; color: var(--ink); background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 5px 10px; }
+  button { cursor: pointer; }
+  #play { min-width: 76px; }
+  dl { display: grid; grid-template-columns: repeat(3, auto) 1fr; gap: 0 32px; margin: 0 0 16px; }
+  dl div { min-width: 120px; }
+  dt { font-size: 13px; color: var(--quiet); }
+  dd { margin: 0; font-size: 18px; font-variant-numeric: tabular-nums; }
+  #verdict[data-ok="true"] { color: var(--good); }
+  #verdict[data-ok="false"] { color: var(--bad); }
+  small { color: var(--quiet); font-size: 13px; }
+  @media (max-width: 760px) {
+    main { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 16px; }
+    nav { flex-direction: row; flex-wrap: wrap; }
+    canvas { height: 44vh; }
+    dl { grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>bolid-sim viewer</h1>
+    <nav id="scenarios" aria-label="Scenarios"></nav>
+  </div>
+  <section>
+    <h2 id="title"></h2>
+    <p id="text"></p>
+    <small>Source: <a id="source" target="_blank" rel="noreferrer"></a></small>
+    <canvas id="canvas" role="img" aria-labelledby="title"></canvas>
+    <dl>
+      <div><dt><span id="what"></span>, published</dt><dd id="expected"></dd></div>
+      <div><dt>Engine</dt><dd id="got"></dd></div>
+      <div><dt>Result</dt><dd id="verdict">loading…</dd></div>
+      <div><dt>Time</dt><dd id="time"></dd></div>
+    </dl>
+    <div class="controls">
+      <button id="play">Pause</button>
+      <button id="restart">Restart</button>
+      <button id="step">One step</button>
+      <label>Speed<select id="speed"><option value="0.1">1/10</option><option value="0.25">1/4</option><option value="1" selected>real time</option><option value="4">4 times</option></select></label>
+    </div>
+    <div class="controls">
+      <div id="options"></div>
+      <label>Engine<select id="engine"><option>bolid-sim</option><option>bolid-sim-lite</option></select></label>
+      <label>Steps per second<select id="rate"><option>60</option><option>120</option><option selected>240</option><option>1000</option><option>2000</option></select></label>
+    </div>
+  </section>
+</main>
+<script type="module" src="src/main.mjs"></script>
+</body>
+</html>

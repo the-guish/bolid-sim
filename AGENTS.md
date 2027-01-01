@@ -4,9 +4,10 @@ bolid-sim is a standalone car physics engine project under the MIT licence.
 Version 0.0.1 has `refgen/`, the reference dataset generator (Python,
 PyChrono), `bench/`, which fits engines to its datasets and scores them
 (Node), `crates/` (Rust): `bolid-sim`, the engine, and
-`bolid-sim-lite`, a small one, and `js/`, both engines from JavaScript.
-See README.md, docs/datasets.md, bench/README.md, js/README.md and each
-crate's README.
+`bolid-sim-lite`, a small one, `js/`, both engines from JavaScript, and
+`viewer/`, textbook problems drawn in a browser.
+See README.md, docs/datasets.md, bench/README.md, js/README.md,
+viewer/README.md and each crate's README.
 
 - **Standalone.** bolid-sim does not depend on, import from or name any
   particular game or app that may use it.
@@ -60,10 +61,13 @@ crate's README.
   two adapters go through it. Change it in the same commit as `ffi.rs`
   (`js/test` holds it to every function the engines export), and keep a
   step, a readout and a setter free of allocation in it too.
+- **The viewer** has no dependencies and is never shipped with an engine.
+  Every problem in it names the published source of its answer, and what
+  the engines get wrong is written in its README, not hidden by a loose
+  limit.
 - **Checks before committing:** `cd refgen && python -m pytest -q` in the
   `bolid-refgen` conda environment (refgen/environment.yml), so the Chrono
   tests run instead of being skipped; `cargo fmt --check`, `cargo clippy
   --all-targets` with no warnings and `cargo test` at the repository root;
-  and `cd bench && npm test` and `cd js && npm test` (which build the
-  crates' WebAssembly first; they need the `wasm32-unknown-unknown` Rust
-  target).
+  and `npm test` in `bench`, `js` and `viewer` (which build the crates'
+  WebAssembly first; they need the `wasm32-unknown-unknown` Rust target).

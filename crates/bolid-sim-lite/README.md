@@ -80,8 +80,10 @@ for _ in 0..240 {
 }
 ```
 
-From JavaScript, instantiate the `.wasm` file (it imports nothing) and use
-the C interface in `src/ffi.rs`: `bolid_world_new`, `bolid_world_add_plane`
+From JavaScript, use `js/bolid.mjs` (see `js/README.md`): the C interface
+below as a world with methods, in one file to ship next to the `.wasm`
+file. Underneath, it instantiates the `.wasm` file (it imports nothing) and
+uses the C interface in `src/ffi.rs`: `bolid_world_new`, `bolid_world_add_plane`
 / `_add_static_box` / `_add_mesh` / `_add_body`, `bolid_config_new` and `bolid_config_set`
 (values by name, such as `wheel.spring_rate` or `tyre.mu_y`, with an index
 for the wheel, gear or curve point; see `src/config.rs`),

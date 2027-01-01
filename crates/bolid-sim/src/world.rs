@@ -1,12 +1,14 @@
 //! The world: static colliders and triangle meshes, rigid bodies, cars,
 //! and the fixed step.
 //!
-//! Each step: cars compute their suspension, tyre and drive forces; bodies
-//! take forces and gravity; contacts are found and solved; bodies move.
+//! Each step: cars compute their suspension, tyre and drive forces, and
+//! what floats takes the water's (in a world with water); bodies take forces
+//! and gravity; contacts are found and solved; bodies move.
 //! Everything is in a fixed order with buffers kept between steps, so a
 //! step allocates nothing once the world has warmed up and the same inputs
 //! give the same results.
 
+use crate::boat::{Boat, BoatConfig};
 use crate::body::Body;
 use crate::car::{Car, CarConfig};
 use crate::collide::{collide, ContactPoint};
@@ -14,6 +16,7 @@ use crate::math::{Quat, Vec3};
 use crate::mesh::TriMesh;
 use crate::shape::{raycast, Pose, RayHit, Shape};
 use crate::solver::{solve, Contact, Fixed, SolverSettings};
+use crate::water::{Floater, Water};
 
 /// A fixed collider: ground, walls, ramps.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -121,6 +124,9 @@ pub struct World {
     pub statics: Vec<StaticCollider>,
     pub meshes: Vec<TriMesh>,
     pub cars: Vec<Car>,
+    pub water: Water,
+    pub boats: Vec<Boat>,
+    pub floaters: Vec<Floater>,
     pub solver: SolverSettings,
     /// Distance at which contacts are reported before the shapes touch.
     pub margin: f64,
@@ -143,6 +149,9 @@ impl World {
             statics: Vec::new(),
             meshes: Vec::new(),
             cars: Vec::new(),
+            water: Water::default(),
+            boats: Vec::new(),
+            floaters: Vec::new(),
             solver: SolverSettings::default(),
             margin: 0.02,
             points: Vec::with_capacity(64),
@@ -177,6 +186,35 @@ impl World {
         self.cars.len() - 1
     }
 
+    /// Add a boat (and its body), its engine stopped; returns the boat index.
+    pub fn add_boat(&mut self, config: BoatConfig, pos: Vec3, rot: Quat) -> usize {
+        let mut body = Boat::make_body(&config);
+        body.pos = pos;
+        body.rot = rot;
+        body.update_inertia();
+        let b = self.add_body(body);
+        self.boats.push(Boat::new(config, b));
+        self.boats.len() - 1
+    }
+
+    /// Make a loose body float: its shape is its hull, and `drag` its faces'
+    /// drag coefficient (about 1). Asked again, it only changes the drag.
+    /// False for a body without a shape of its own volume, and a boat's.
+    pub fn float(&mut self, body: usize, drag: f64) -> bool {
+        if let Some(f) = self.floaters.iter_mut().find(|f| f.body == body) {
+            f.drag = drag;
+            return true;
+        }
+        if self.boats.iter().any(|b| b.body == body) {
+            return false;
+        }
+        let Some(f) = Floater::new(body, &self.bodies[body], drag) else {
+            return false;
+        };
+        self.floaters.push(f);
+        true
+    }
+
     /// Advance the world by `dt` seconds.
     pub fn step(&mut self, dt: f64) {
         let ground = Ground {
@@ -187,6 +225,22 @@ impl World {
             if self.bodies[car.body].enabled {
                 car.update(&mut self.bodies, ground, dt);
             }
+        }
+        if self.water.density > 0.0 {
+            let g = -self.gravity.z;
+            for boat in &mut self.boats {
+                let b = &mut self.bodies[boat.body];
+                if b.enabled {
+                    boat.update(b, &self.water, g, dt);
+                }
+            }
+            for f in &self.floaters {
+                let b = &mut self.bodies[f.body];
+                if b.enabled {
+                    f.update(b, &self.water, g, dt);
+                }
+            }
+            self.water.time += dt;
         }
         for b in &mut self.bodies {
             b.integrate_velocity(self.gravity, dt);

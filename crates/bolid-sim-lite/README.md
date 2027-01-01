@@ -2,12 +2,12 @@
 
 A small, deterministic car physics engine for games, in Rust with no
 dependencies, built for WebAssembly. It is held to 15,000 lines (counted
-after `cargo fmt`, tests included) and is about 7,500 now; see [Size](#size).
+after `cargo fmt`, tests included) and is about 9,000 now; see [Size](#size).
 
 ```bash
 cargo test -p bolid-sim-lite
 cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite
-# -> target/wasm32-unknown-unknown/release/bolid_sim_lite.wasm (about 195 KB)
+# -> target/wasm32-unknown-unknown/release/bolid_sim_lite.wasm (about 220 KB)
 ```
 
 ## What it simulates
@@ -59,6 +59,9 @@ cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite
     time; per-wheel torque shares (open differentials) with viscous
     couplings on each axle and between axles.
   - Aerodynamic drag, and downforce (or lift) at each axle.
+- **Water and motorboats** (`water.rs`, `boat.rs`): waves, a current, loose
+  things that float, and planing boats with a steerable drive; see
+  [docs/boats.md](../../docs/boats.md).
 - **Determinism**: a fixed order of operations, `f64` throughout, no
   threads, no allocation per step once warm. WebAssembly's floating point
   is deterministic, so the same inputs give the same bits on every device.

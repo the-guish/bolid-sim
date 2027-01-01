@@ -14,12 +14,18 @@
 //! - contact, 11 values: the body, the kind of the other thing (0 a body, 1
 //!   a static, 2 a mesh), the other thing's index, the point (3), the normal
 //!   from the other thing to the body (3), the depth and the impulse.
+//! - boat reset: body state (13), engine rpm.
+//! - boat sample: body state (13), engine rpm, the propeller's thrust and the
+//!   share of it under water, the share of the bottom that is wet, and the
+//!   wetted length along the keel.
 //! - triangle mesh: vertices as `f64` x y z, triangles as `u32` vertex
 //!   indices, three each.
 #![allow(clippy::missing_safety_doc)]
 
+use crate::boat::{BoatConfig, BoatInputs};
 use crate::body::Body;
 use crate::car::{CarConfig, CarState, Inputs};
+use crate::config::SetError;
 use crate::math::{Quat, Vec3};
 use crate::mesh::TriMesh;
 use crate::shape::{Pose, Shape};
@@ -29,6 +35,8 @@ use crate::world::{StaticCollider, World};
 pub const BODY_STATE: usize = 13;
 pub const WHEEL_SAMPLE: usize = 12;
 pub const CONTACT: usize = 11;
+pub const BOAT_RESET: usize = 14;
+pub const BOAT_SAMPLE: usize = 18;
 
 unsafe fn slice<'a>(ptr: *const f64, len: usize) -> &'a [f64] {
     core::slice::from_raw_parts(ptr, len)
@@ -354,10 +362,14 @@ pub unsafe extern "C" fn bolid_config_set(
     let Ok(key) = core::str::from_utf8(core::slice::from_raw_parts(key, key_len)) else {
         return -1;
     };
-    match (*c).set(key, index as usize, value) {
+    set_result((*c).set(key, index as usize, value))
+}
+
+fn set_result(r: Result<(), SetError>) -> i32 {
+    match r {
         Ok(()) => 0,
-        Err(crate::config::SetError::UnknownKey) => -1,
-        Err(crate::config::SetError::BadIndex) => -2,
+        Err(SetError::UnknownKey) => -1,
+        Err(SetError::BadIndex) => -2,
     }
 }
 
@@ -479,4 +491,145 @@ pub unsafe extern "C" fn bolid_car_set_wheel_brake(
 #[no_mangle]
 pub unsafe extern "C" fn bolid_car_wheel_count(w: *const World, car: u32) -> u32 {
     (&(*w).cars)[car as usize].wheels.len() as u32
+}
+
+/// Water everywhere under `level` (m), of a density (kg/m3: 1000 fresh, 1025
+/// salt; 0: no water), carried along by a current (m/s). Its waves stay.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_set_water(
+    w: *mut World,
+    level: f64,
+    density: f64,
+    current_x: f64,
+    current_y: f64,
+) {
+    let water = &mut (*w).water;
+    water.level = level;
+    water.density = density;
+    water.current = (current_x, current_y);
+}
+
+/// Waves of one length running towards `heading` (rad, anticlockwise from x):
+/// `amplitude` (m) from the still surface to a crest, `length` (m) from crest
+/// to crest, `phase` (rad). Their speed follows from their length and gravity.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_add_wave(
+    w: *mut World,
+    amplitude: f64,
+    length: f64,
+    heading: f64,
+    phase: f64,
+) {
+    let w = &mut *w;
+    w.water
+        .add_wave(amplitude, length, heading, phase, -w.gravity.z);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_clear_waves(w: *mut World) {
+    let w = &mut *w;
+    w.water.waves.clear();
+}
+
+/// Seconds the waves have run for: with the same waves and current, the
+/// surface depends on nothing else.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_water_time(w: *const World) -> f64 {
+    (*w).water.time
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_set_water_time(w: *mut World, time: f64) {
+    (*w).water.time = time;
+}
+
+/// Height of the surface over a point, now.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_water_height(w: *const World, x: f64, y: f64) -> f64 {
+    (*w).water.surface(x, y).height
+}
+
+/// Make a loose body (a box, sphere or cylinder) float, its faces having a
+/// drag coefficient (about 1). Returns 1, or 0 for a boat's body.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_body_float(w: *mut World, body: u32, drag: f64) -> i32 {
+    (*w).float(body as usize, drag) as i32
+}
+
+#[no_mangle]
+pub extern "C" fn bolid_boat_config_new() -> *mut BoatConfig {
+    Box::into_raw(Box::new(BoatConfig::default()))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_boat_config_free(c: *mut BoatConfig) {
+    if !c.is_null() {
+        drop(Box::from_raw(c));
+    }
+}
+
+/// Set a boat's config value by name, as `bolid_config_set` does a car's.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_boat_config_set(
+    c: *mut BoatConfig,
+    key: *const u8,
+    key_len: usize,
+    index: u32,
+    value: f64,
+) -> i32 {
+    let Ok(key) = core::str::from_utf8(core::slice::from_raw_parts(key, key_len)) else {
+        return -1;
+    };
+    set_result((*c).set(key, index as usize, value))
+}
+
+/// Add a boat built from a config (copied) at a pose (7 values), its engine
+/// stopped; returns the boat index.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_add_boat(
+    w: *mut World,
+    c: *const BoatConfig,
+    pose: *const f64,
+) -> u32 {
+    let p = slice(pose, 7);
+    let rot = Quat::new(p[3], p[4], p[5], p[6]).normalized();
+    (*w).add_boat((*c).clone(), Vec3::from_slice(p), rot) as u32
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_boat_body(w: *const World, boat: u32) -> u32 {
+    (&(*w).boats)[boat as usize].body as u32
+}
+
+/// Steering in [-1, 1], positive turning left; throttle in [-1, 1], negative
+/// astern; the drive's trim in [-1, 1], positive lifting the bow.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_boat_set_inputs(
+    w: *mut World,
+    boat: u32,
+    steering: f64,
+    throttle: f64,
+    trim: f64,
+) {
+    (&mut (*w).boats)[boat as usize].inputs = BoatInputs {
+        steering,
+        throttle,
+        trim,
+    };
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_boat_reset(w: *mut World, boat: u32, state: *const f64) {
+    let body = (&(*w).boats)[boat as usize].body;
+    bolid_body_set_state(w, body as u32, state);
+    (&mut (*w).boats)[boat as usize].set_rpm(slice(state, BOAT_RESET)[BODY_STATE]);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bolid_boat_sample(w: *const World, boat: u32, out: *mut f64) {
+    let w = &*w;
+    let b = &w.boats[boat as usize];
+    let o = slice_mut(out, BOAT_SAMPLE);
+    write_body(&w.bodies[b.body], o);
+    o[BODY_STATE..].copy_from_slice(&[b.rpm(), b.thrust, b.immersion, b.wet, b.wet_length]);
 }

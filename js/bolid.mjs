@@ -53,6 +53,15 @@ export const CONTACT_AT = Object.freeze({
 // static box) or a mesh.
 export const CONTACT_KIND = Object.freeze({ body: 0, static: 1, mesh: 2 });
 
+// A boat's reset: a body state, then the engine's rpm.
+export const BOAT_RESET = 14;
+
+// A boat's sample: a body state, the engine's rpm, the propeller's thrust (N,
+// negative astern) and the share of it under water, the share of the bottom
+// that is wet (0: in the air) and the wetted length along the keel (m).
+export const BOAT_SAMPLE = 18;
+export const BOAT = Object.freeze({ rpm: 13, thrust: 14, immersion: 15, wet: 16, wetLength: 17 });
+
 // How many values a car's reset and its sample take.
 export const carResetLength = (wheels) => CAR_RESET.wheels + wheels;
 export const carSampleLength = (wheels) => CAR_SAMPLE.wheels + WHEEL_SAMPLE * wheels;
@@ -131,10 +140,15 @@ function at(buffer, length, what) {
   return buffer.ptr;
 }
 
-// A car config from [name, index, value] entries, to free after use.
-function configFrom(engine, entries) {
+// What makes, sets and frees a car's config, and a boat's.
+const carConfig = (x) => ({ make: x.bolid_config_new, set: x.bolid_config_set, free: x.bolid_config_free });
+const boatConfig = (x) => ({ make: x.bolid_boat_config_new, set: x.bolid_boat_config_set, free: x.bolid_boat_config_free });
+
+// A config from [name, index, value] entries, to free after use.
+function configFrom(engine, entries, kind) {
   const x = engine.exports;
-  const config = x.bolid_config_new();
+  const { make, set, free } = kind(x);
+  const config = make();
   for (const [name, index, value] of entries) {
     let key = engine.keys.get(name);
     if (!key) {
@@ -144,16 +158,16 @@ function configFrom(engine, entries) {
       key = [ptr, bytes.length];
       engine.keys.set(name, key);
     }
-    const r = x.bolid_config_set(config, key[0], key[1], index, value);
+    const r = set(config, key[0], key[1], index, value);
     if (r !== 0) {
-      x.bolid_config_free(config);
+      free(config);
       throw new Error(`bolid config ${name}[${index}]: ${r === -1 ? 'unknown name' : 'bad index'}`);
     }
   }
   return config;
 }
 
-// One world: what never moves, bodies and cars. Everything it is given is
+// One world: what never moves, bodies, cars, water and boats. Everything it is given is
 // copied: a buffer can be reused or freed as soon as the call returns.
 class World {
   constructor(engine) {
@@ -297,7 +311,7 @@ class World {
   // 'feature.<name>'...) at a pose. Returns the car's index.
   addCar(entries, pose) {
     const place = at(pose, POSE, 'a pose');
-    const config = configFrom(this.engine, entries);
+    const config = configFrom(this.engine, entries, carConfig);
     const car = this.x.bolid_world_add_car(this.ptr, config, place);
     this.x.bolid_config_free(config);
     this.wheels[car] = this.x.bolid_car_wheel_count(this.ptr, car);
@@ -351,5 +365,81 @@ class World {
   // anti-lock system eases it.
   setWheelBrake(car, wheel, share) {
     this.x.bolid_car_set_wheel_brake(this.ptr, car, wheel, share);
+  }
+
+  // ---------- water ----------
+
+  // Water everywhere under a level (m): dry land is what stands above it.
+  // density: 1000 kg/m³ fresh, 1025 salt, 0 none. The current (m/s) carries
+  // everything afloat, the waves too: changing it under way moves them.
+  setWater(level, density = 1000, currentX = 0, currentY = 0) {
+    this.x.bolid_world_set_water(this.ptr, level, density, currentX, currentY);
+  }
+
+  // Waves of one length, running towards a heading (rad, anticlockwise from
+  // x). amplitude: from the still surface to a crest, m; length: from crest
+  // to crest, m. They run as fast as waves that long do. Several add up.
+  addWave(amplitude, length, heading, phase = 0) {
+    this.x.bolid_world_add_wave(this.ptr, amplitude, length, heading, phase);
+  }
+
+  clearWaves() {
+    this.x.bolid_world_clear_waves(this.ptr);
+  }
+
+  // Seconds the waves have run for. Set it back with the boats to start a
+  // race again on the same water.
+  waterTime() {
+    return this.x.bolid_world_water_time(this.ptr);
+  }
+
+  setWaterTime(time) {
+    this.x.bolid_world_set_water_time(this.ptr, time);
+  }
+
+  // The height of the surface over a point, now: to draw it.
+  waterHeight(x, y) {
+    return this.x.bolid_world_water_height(this.ptr, x, y);
+  }
+
+  // Makes a loose body (addBox, addBall, addCylinder) float: a buoy, a log.
+  // drag: its faces' drag coefficient. Whether it floats or sinks is up to
+  // its mass and its size.
+  floatBody(body, drag = 1) {
+    if (!this.x.bolid_body_float(this.ptr, body, drag)) throw new Error("bolid: a boat's body floats already");
+  }
+
+  // ---------- boats ----------
+
+  // A motorboat from a config's [name, index, value] entries
+  // (crates/*/src/boat.rs: 'mass', 'length', 'power'...) at a pose, its
+  // centre of mass com_z above the keel. Returns the boat's index.
+  addBoat(entries, pose) {
+    const place = at(pose, POSE, 'a pose');
+    const config = configFrom(this.engine, entries, boatConfig);
+    const boat = this.x.bolid_world_add_boat(this.ptr, config, place);
+    this.x.bolid_boat_config_free(config);
+    return boat;
+  }
+
+  // The boat's body, as carBody.
+  boatBody(boat) {
+    return this.x.bolid_boat_body(this.ptr, boat);
+  }
+
+  // What the driver does, until set again. throttle: -1 (full astern) to 1;
+  // there are no brakes. trim: the drive's, -1 (bow down) to 1 (bow up).
+  setBoatInputs(boat, steering, throttle, trim = 0) {
+    this.x.bolid_boat_set_inputs(this.ptr, boat, steering, throttle, trim);
+  }
+
+  // Starts the boat again from a buffer of BOAT_RESET values.
+  resetBoat(boat, buffer) {
+    this.x.bolid_boat_reset(this.ptr, boat, at(buffer, BOAT_RESET, "a boat's reset"));
+  }
+
+  // Reads the boat into a buffer laid out as BOAT.
+  sampleBoat(boat, buffer) {
+    this.x.bolid_boat_sample(this.ptr, boat, at(buffer, BOAT_SAMPLE, "a boat's sample"));
   }
 }

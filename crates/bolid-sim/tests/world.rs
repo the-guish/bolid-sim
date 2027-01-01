@@ -1,4 +1,7 @@
 use bolid_sim::car::CarState;
+use bolid_sim::ffi::{
+    bolid_body_set_friction, bolid_body_set_restitution, bolid_static_set_restitution,
+};
 use bolid_sim::shape::{Pose, Shape};
 use bolid_sim::{Body, CarConfig, Features, Inputs, Quat, StaticCollider, Vec3, World};
 
@@ -350,4 +353,161 @@ fn the_same_inputs_give_the_same_bits() {
         out
     };
     assert_eq!(go(), go());
+}
+
+/// A world without gravity.
+fn weightless() -> World {
+    let mut w = World::new();
+    w.gravity = Vec3::ZERO;
+    w
+}
+
+/// Adds a body at x on the x axis, moving along it at v; returns its index.
+fn add_moving(w: &mut World, shape: Shape, mass: f64, x: f64, v: f64) -> usize {
+    let mut b = Body::solid(shape, mass);
+    b.pos.x = x;
+    b.vel.x = v;
+    w.add_body(b)
+}
+
+fn cube(half: f64) -> Shape {
+    Shape::Box {
+        half: Vec3::new(half, half, half),
+    }
+}
+
+const BALL: Shape = Shape::Sphere { radius: 0.3 };
+
+/// Steps one second; returns the body's velocity along x.
+fn vx_after_a_second(w: &mut World, body: usize) -> f64 {
+    for _ in 0..240 {
+        w.step(DT);
+    }
+    w.bodies[body].vel.x
+}
+
+/// What a 1 kg ball thrown at 5 m/s at a plane, a static box and a heavy
+/// body comes back with, as a share of its closing speed. `set` is given to
+/// what it hits, `ball` to the ball itself.
+fn given_back(set: Option<f64>, ball: Option<f64>) -> [f64; 3] {
+    [0, 1, 2].map(|what| {
+        let mut w = weightless();
+        let b = add_moving(&mut w, BALL, 1.0, -2.0, 5.0);
+        let target = match what {
+            0 => w.add_static(StaticCollider::new(
+                Shape::Plane {
+                    normal: Vec3::new(-1.0, 0.0, 0.0),
+                    offset: 0.0,
+                },
+                Pose::default(),
+            )),
+            1 => w.add_static(StaticCollider::new(cube(0.5), Pose::default())),
+            _ => add_moving(&mut w, cube(0.5), 1e5, 0.0, 0.0),
+        } as u32;
+        unsafe {
+            if let Some(e) = ball {
+                bolid_body_set_restitution(&mut w, b as u32, e);
+            }
+            match set {
+                Some(e) if what < 2 => bolid_static_set_restitution(&mut w, target, e),
+                Some(e) => bolid_body_set_restitution(&mut w, target, e),
+                None => {}
+            }
+        }
+        -vx_after_a_second(&mut w, b) / 5.0
+    })
+}
+
+#[test]
+fn a_bounce_gives_back_a_tenth_until_set_and_then_what_was_set() {
+    let near = |got: [f64; 3], e: f64| {
+        assert!(got.iter().all(|g| (g - e).abs() < 1e-3), "{got:?} for {e}");
+    };
+    near(given_back(None, None), 0.1);
+    near(given_back(Some(0.8), None), 0.8);
+    near(given_back(Some(0.0), Some(0.0)), 0.0);
+    // the larger of the two counts, whichever side it is on
+    near(given_back(None, Some(0.8)), 0.8);
+    near(given_back(Some(0.5), Some(0.8)), 0.8);
+    near(given_back(Some(0.8), Some(0.5)), 0.8);
+}
+
+#[test]
+fn equal_balls_head_on_swap_velocities_when_all_is_given_back() {
+    let mut w = weightless();
+    let a = add_moving(&mut w, BALL, 2.0, -1.0, 3.0);
+    let b = add_moving(&mut w, BALL, 2.0, 1.0, -5.0);
+    unsafe { bolid_body_set_restitution(&mut w, a as u32, 1.0) };
+    let va = vx_after_a_second(&mut w, a);
+    let vb = w.bodies[b].vel.x;
+    assert!(
+        (va + 5.0).abs() < 1e-6 && (vb - 3.0).abs() < 1e-6,
+        "{va} {vb}"
+    );
+}
+
+#[test]
+fn a_light_box_bounces_off_a_heavy_one_the_host_moves() {
+    // The heavy box's state is set before every step, at `speed` along x.
+    let hit = |restitution: f64, speed: f64, x: f64| {
+        let mut w = weightless();
+        let light = add_moving(&mut w, cube(0.1), 1.0, x, -5.0);
+        let heavy = add_moving(&mut w, cube(0.5), 1e5, 0.0, speed);
+        unsafe { bolid_body_set_restitution(&mut w, heavy as u32, restitution) };
+        for k in 0..240 {
+            let b = &mut w.bodies[heavy];
+            b.pos = Vec3::new(speed * k as f64 * DT, 0.0, 0.0);
+            b.rot = Quat::IDENTITY;
+            b.vel = Vec3::new(speed, 0.0, 0.0);
+            b.ang_vel = Vec3::ZERO;
+            w.step(DT);
+        }
+        w.bodies[light].vel.x
+    };
+    for (restitution, speed, expected) in [
+        (1.0, 0.0, 5.0),
+        (0.5, 0.0, 2.5),
+        (1.0, 2.0, 9.0), // closing at 7: leaves 7 faster than the heavy box
+        (0.5, 2.0, 5.5),
+    ] {
+        // Within a tenth, wherever in a step they meet: two boxes met before
+        // they touch can be given spin, which takes some of the speed.
+        for k in 0..20 {
+            let v = hit(restitution, speed, 2.0 + 0.001 * k as f64);
+            assert!((v - expected).abs() < 0.1 * expected, "{v} vs {expected}");
+        }
+    }
+}
+
+#[test]
+fn a_glancing_hit_spins_two_balls_unless_one_is_given_no_friction() {
+    // One ball at 5 m/s meets another at rest, off centre; all of the closing
+    // speed comes back. Returns how fast the two turn and move afterwards.
+    let glance = |friction: Option<f64>| {
+        let mut w = weightless();
+        let a = add_moving(&mut w, BALL, 1.0, -1.0, 5.0);
+        let b = add_moving(&mut w, BALL, 1.0, 1.0, 0.0);
+        w.bodies[b].pos.y = 0.3;
+        unsafe {
+            bolid_body_set_restitution(&mut w, a as u32, 1.0);
+            if let Some(f) = friction {
+                bolid_body_set_friction(&mut w, a as u32, f);
+            }
+        }
+        vx_after_a_second(&mut w, a);
+        let (a, b) = (&w.bodies[a], &w.bodies[b]);
+        (
+            a.ang_vel.length() + b.ang_vel.length(),
+            a.vel.length_squared() + b.vel.length_squared(),
+        )
+    };
+    // as they start, they rub: some of the speed goes into spin
+    let (spin, speed2) = glance(None);
+    assert!(spin > 0.5 && speed2 < 24.5, "{spin} {speed2}");
+    // one side's 0 is enough: nothing rubs, nothing spins, no speed is lost
+    let (spin, speed2) = glance(Some(0.0));
+    assert!(
+        spin < 1e-12 && (speed2 - 25.0).abs() < 1e-9,
+        "{spin} {speed2}"
+    );
 }

@@ -1,7 +1,7 @@
 //! bolid-sim-lite: a small deterministic car physics engine for games.
 //!
-//! A fixed-step rigid body world (boxes, spheres, planes, triangle meshes; contacts with
-//! friction) with ray-cast cars: suspension with anti-roll bars and
+//! A fixed-step rigid body world (boxes, spheres, cylinders, planes, triangle
+//! meshes; contacts with friction) with ray-cast cars: suspension with anti-roll bars and
 //! roll-centre / anti-pitch geometry, TMeasy-style tyres with load
 //! sensitivity and combined slip, wheels that spin and lock, and an engine,
 //! torque converter, automatic gearbox and differentials.
@@ -16,6 +16,7 @@ pub mod body;
 pub mod car;
 pub mod collide;
 pub mod config;
+pub(crate) mod convex;
 pub mod drivetrain;
 pub mod ffi;
 pub mod math;

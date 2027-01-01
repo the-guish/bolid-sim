@@ -241,6 +241,139 @@ each("the ground's friction slows what slides on it, and what it gives back make
   assert.ok(heights[1] > heights[0] + 0.5, `at ${heights[0]} and ${heights[1]} m`);
 });
 
+each('a plane, a static box and a body give back a tenth of a speed until set, then what was set', (engine) => {
+  // the share of its 5 m/s that a ball comes back with
+  const back = (add, set) => {
+    const world = engine.world();
+    world.setGravity(0, 0, 0);
+    world.addPlane(0, 0, 1, -50, 0.6, 1); // so an index is not always 0
+    const ball = world.addBall(1, 0.3);
+    const state = filled(engine, [-2, 0, 0, ...LEVEL, 5, 0, 0, 0, 0, 0]);
+    world.setBodyState(ball, state);
+    const target = add(world);
+    set?.(world, target, ball);
+    const v = after(world, ball, state, 240)[BODY.velocity];
+    world.free();
+    return -v / 5;
+  };
+  const close = (got, want) => assert.ok(Math.abs(got - want) < 1e-3, `gives back ${got}, not ${want}`);
+  const plane = (world) => world.addPlane(-1, 0, 0, 0, 0.6, 1);
+  const wall = (world) => world.addStaticBox(filled(engine, [0, 0, 0, ...LEVEL]), 0.5, 0.5, 0.5, 0.6, 1);
+  const heavy = (world) => world.addBox(1e5, 0.5, 0.5, 0.5);
+  for (const [add, set] of [[plane, 'setStaticRestitution'], [wall, 'setStaticRestitution'], [heavy, 'setBodyRestitution']]) {
+    close(back(add), 0.1);
+    close(back(add, (world, target) => world[set](target, 0.8)), 0.8);
+    close(back(add, (world, target, ball) => world.setBodyRestitution(ball, 0.8)), 0.8); // the larger counts
+  }
+});
+
+each('a light box bounces off a heavy one the host moves', (engine) => {
+  const comesBack = (restitution) => {
+    const world = engine.world();
+    world.setGravity(0, 0, 0);
+    const light = world.addBox(1, 0.1, 0.1, 0.1);
+    const heavy = world.addBox(1e5, 0.5, 0.5, 0.5);
+    world.setBodyRestitution(heavy, restitution);
+    const state = filled(engine, [2, 0, 0, ...LEVEL, -5, 0, 0, 0, 0, 0]);
+    world.setBodyState(light, state);
+    const held = filled(engine, [0, 0, 0, ...LEVEL, 0, 0, 0, 0, 0, 0]);
+    const v = after(world, light, state, 240, () => world.setBodyState(heavy, held))[BODY.velocity];
+    world.free();
+    return v;
+  };
+  // within a tenth: boxes that meet can be given spin, which takes some of the speed
+  for (const e of [1, 0.5]) assert.ok(Math.abs(comesBack(e) - 5 * e) < 0.5 * e, `${comesBack(e)} m/s back at ${e}`);
+});
+
+each('a glancing hit spins two balls unless one is given no friction', (engine) => {
+  // one ball at 5 m/s meets another at rest, off centre, and all of the closing speed comes back
+  const glance = (friction) => {
+    const world = engine.world();
+    world.setGravity(0, 0, 0);
+    const [a, b] = [world.addBall(1, 0.3), world.addBall(1, 0.3)];
+    world.setBodyRestitution(a, 1);
+    if (friction !== undefined) world.setBodyFriction(a, friction);
+    const state = filled(engine, [1, 0.3, 0, ...LEVEL, 0, 0, 0, 0, 0, 0]);
+    world.setBodyState(b, state);
+    state.values.set([-1, 0, 0, ...LEVEL, 5, 0, 0, 0, 0, 0]);
+    world.setBodyState(a, state);
+    const ends = [after(world, a, state, 240), after(world, b, state, 0)];
+    world.free();
+    state.free();
+    const length2 = (v, at) => v[at] ** 2 + v[at + 1] ** 2 + v[at + 2] ** 2;
+    return { spin: ends.reduce((sum, v) => sum + Math.sqrt(length2(v, BODY.angularVelocity)), 0), speed2: ends.reduce((sum, v) => sum + length2(v, BODY.velocity), 0) };
+  };
+  // as they start, they rub: some of the speed goes into spin
+  const rubbed = glance();
+  assert.ok(rubbed.spin > 0.5 && rubbed.speed2 < 24.5, `spin ${rubbed.spin}, speed squared ${rubbed.speed2}`);
+  // one side's 0 is enough: nothing rubs, nothing spins, no speed is lost
+  const smooth = glance(0);
+  assert.ok(smooth.spin < 1e-12 && Math.abs(smooth.speed2 - 25) < 1e-9, `spin ${smooth.spin}, speed squared ${smooth.speed2}`);
+});
+
+each('a cylinder stands, bounces like a disc seen from above, and goes through a mesh', (engine) => {
+  // on the ground, on its end: where its half height puts it
+  let world = engine.world();
+  world.addPlane(0, 0, 1, 0, 0.6, 1);
+  let disc = world.addCylinder(2, 0.45, 0.05);
+  const state = filled(engine, [1, 2, 0.05, ...LEVEL, 0, 0, 0, 0, 0, 0]);
+  world.setBodyState(disc, state);
+  const standing = after(world, disc, state, 1200);
+  [1, 2, 0.05].forEach((x, i) => assert.ok(Math.abs(standing[i] - x) < 1e-6, `stands at ${standing.slice(0, 3)}`));
+  world.free();
+
+  // at a smooth wall's face at 45 degrees, in a plane: in at 5 m/s, out at 4, as far along as before
+  world = engine.world();
+  world.setGravity(0, 0, 0);
+  const wall = world.addStaticBox(filled(engine, [0, 0, 0, ...LEVEL]), 0.5, 4, 0.5, 0, 1);
+  world.setStaticRestitution(wall, 0.8);
+  disc = world.addCylinder(0.2, 0.45, 0.05);
+  state.values.set([-2, -1, 0, ...LEVEL, 5, 5, 0, 0, 0, 0]);
+  world.setBodyState(disc, state);
+  let far = -2;
+  for (let i = 0; i < 120; i++) far = Math.max(far, after(world, disc, state, 1)[BODY.position]);
+  assert.ok(Math.abs(far - -0.95) < 0.03, `its side meets the face at x ${far}`);
+  const away = Array.from(state.values).slice(BODY.velocity);
+  [-4, 5, 0, 0, 0, 0].forEach((v, i) => assert.ok(Math.abs(away[i] - v) < 1e-9, `leaves at ${away}`));
+  world.free();
+
+  // two of them head on, all given back: they swap velocities
+  world = engine.world();
+  world.setGravity(0, 0, 0);
+  const [a, b] = [-1, 1].map((side) => {
+    const body = world.addCylinder(0.2, 0.45, 0.05);
+    world.setBodyRestitution(body, 1);
+    state.values.set([side, 0, 0, ...LEVEL, side < 0 ? 3 : -2, 0, 0, 0, 0, 0]);
+    world.setBodyState(body, state);
+    return body;
+  });
+  assert.ok(Math.abs(after(world, a, state, 120)[BODY.velocity] + 2) < 1e-9);
+  world.bodyState(b, state);
+  assert.ok(Math.abs(state.values[BODY.velocity] - 3) < 1e-9);
+  world.free();
+
+  world = engine.world();
+  world.addMesh([-9, -9, 0, 9, -9, 0, 9, 9, 0, -9, 9, 0], [0, 1, 2, 0, 2, 3], 0.6, 0.1, 1);
+  disc = world.addCylinder(2, 0.45, 0.05);
+  state.values.set([0, 0, 1, ...LEVEL, 0, 0, 0, 0, 0, 0]);
+  world.setBodyState(disc, state);
+  assert.ok(after(world, disc, state, 480)[BODY.position + 2] < -5);
+  world.free();
+});
+
+each('setting what bodies and statics give back takes no memory', (engine) => {
+  const world = engine.world();
+  const ground = world.addPlane(0, 0, 1, 0, 0.6, 1);
+  const ball = world.addBall(1, 0.3);
+  const bytes = engine.exports.memory.buffer.byteLength;
+  for (let i = 0; i < 100000; i++) {
+    world.setStaticRestitution(ground, 0.5);
+    world.setBodyRestitution(ball, 0.5);
+  }
+  assert.equal(engine.exports.memory.buffer.byteLength, bytes);
+  world.free();
+});
+
 each('a mesh stops boxes, not balls', (engine) => {
   const world = engine.world();
   world.addMesh([-9, -9, 0, 9, -9, 0, 9, 9, 0, -9, 9, 0], [0, 1, 2, 0, 2, 3], 0.6, 0.1, 1);

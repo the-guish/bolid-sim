@@ -23,6 +23,9 @@ pub struct Contact {
     jn: f64,
     jt1: f64,
     jt2: f64,
+    /// Against turning on the spot, for a point with a spread.
+    mass_turn: f64,
+    j_turn: f64,
 }
 
 impl Contact {
@@ -50,6 +53,8 @@ impl Contact {
             jn: 0.0,
             jt1: 0.0,
             jt2: 0.0,
+            mass_turn: 0.0,
+            j_turn: 0.0,
         }
     }
 }
@@ -118,6 +123,28 @@ fn apply(bodies: &mut [Body], c: &Contact, j: Vec3) {
     }
 }
 
+/// How fast `b` turns on the spot against `a`, about the contact's normal.
+fn relative_turn(bodies: &[Body], c: &Contact) -> f64 {
+    let w = bodies[c.b].ang_vel - c.a.map_or(Vec3::ZERO, |a| bodies[a].ang_vel);
+    w.dot(c.point.normal)
+}
+
+/// Friction against turning on the spot: the point's load, carried
+/// `spread` out from it.
+fn slow_turning(bodies: &mut [Body], c: &mut Contact) {
+    let n = c.point.normal;
+    let limit = c.friction * c.jn * c.point.spread;
+    let j = (c.j_turn - c.mass_turn * relative_turn(bodies, c)).clamp(-limit, limit);
+    let dj = n * (j - c.j_turn);
+    c.j_turn = j;
+    let b = &mut bodies[c.b];
+    b.ang_vel += b.inv_inertia_world().mul_vec(dj);
+    if let Some(a) = c.a {
+        let a = &mut bodies[a];
+        a.ang_vel -= a.inv_inertia_world().mul_vec(dj);
+    }
+}
+
 /// Solve the contacts' velocity constraints in place.
 pub fn solve(bodies: &mut [Body], contacts: &mut [Contact], s: &SolverSettings, dt: f64) {
     for c in contacts.iter_mut() {
@@ -143,6 +170,11 @@ pub fn solve(bodies: &mut [Body], contacts: &mut [Contact], s: &SolverSettings, 
         c.jn = 0.0;
         c.jt1 = 0.0;
         c.jt2 = 0.0;
+        if c.point.spread > 0.0 {
+            let ease = |b: &Body| n.dot(b.inv_inertia_world().mul_vec(n));
+            let k = ease(&bodies[c.b]) + c.a.map_or(0.0, |a| ease(&bodies[a]));
+            c.mass_turn = if k > 0.0 { 1.0 / k } else { 0.0 };
+        }
     }
     for _ in 0..s.iterations {
         for c in contacts.iter_mut() {
@@ -166,6 +198,9 @@ pub fn solve(bodies: &mut [Body], contacts: &mut [Contact], s: &SolverSettings, 
             c.jt1 = jt1;
             c.jt2 = jt2;
             apply(bodies, c, dj);
+            if c.point.spread > 0.0 {
+                slow_turning(bodies, c);
+            }
         }
     }
 }

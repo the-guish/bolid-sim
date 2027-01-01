@@ -180,9 +180,17 @@ class World {
     return this.x.bolid_world_add_static_box(this.ptr, at(pose, POSE, 'a pose'), hx, hy, hz, friction, grip);
   }
 
+  // How much of a body's speed into a plane or a static box comes back (0.1
+  // until set; 1: all of it), by the index adding it returned; a mesh is
+  // given its own when added. Where two things meet, the larger of their two
+  // values counts, and a closing speed under 1 m/s does not bounce.
+  setStaticRestitution(index, restitution) {
+    this.x.bolid_static_set_restitution(this.ptr, index, restitution);
+  }
+
   // Triangles, solid from both sides, for a track: its ground, banking,
   // walls, ramps and bridges. Wheels ride them and boxes hit them; a ball
-  // goes through. vertices: x y z of each; triangles: three vertex indices
+  // or a cylinder goes through. vertices: x y z of each; triangles: three vertex indices
   // each. restitution: how much of a box's speed into it comes back.
   addMesh(vertices, triangles, friction, restitution, grip) {
     const x = this.x;
@@ -209,6 +217,13 @@ class World {
     return this.x.bolid_world_add_body(this.ptr, mass, 0, 0, 0, radius);
   }
 
+  // A solid cylinder that moves, along its own z axis: it stands on its end,
+  // like a can or a disc lying flat, until its state turns it. Like a ball,
+  // it goes through meshes.
+  addCylinder(mass, radius, halfHeight) {
+    return this.x.bolid_world_add_cylinder(this.ptr, mass, radius, halfHeight);
+  }
+
   // Reads a body's state into a buffer of BODY_STATE values.
   bodyState(body, buffer) {
     this.x.bolid_body_get_state(this.ptr, body, at(buffer, BODY_STATE, 'a body state'));
@@ -231,6 +246,19 @@ class World {
     this.x.bolid_body_set_enabled(this.ptr, body, enabled ? 1 : 0);
   }
 
+  // The same for a body: how much of the speed between it and what it meets
+  // comes back (0.1 until set).
+  setBodyRestitution(body, restitution) {
+    this.x.bolid_body_set_restitution(this.ptr, body, restitution);
+  }
+
+  // A body's friction against what it slides on and what slides on it (0.6
+  // until set). Where two things meet, the square root of their two values
+  // multiplied counts, so with 0 on either side nothing rubs.
+  setBodyFriction(body, friction) {
+    this.x.bolid_body_set_friction(this.ptr, body, friction);
+  }
+
   // ---------- cars ----------
 
   // A car from a config's [name, index, value] entries (crates/*/src/config.rs:
@@ -245,7 +273,8 @@ class World {
     return car;
   }
 
-  // The car's body, for bodyState, addForce and setBodyEnabled.
+  // The car's body, for bodyState, addForce, setBodyEnabled,
+  // setBodyRestitution and setBodyFriction.
   carBody(car) {
     return this.x.bolid_car_body(this.ptr, car);
   }

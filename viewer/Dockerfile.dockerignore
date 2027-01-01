@@ -1,0 +1,7 @@
+# Only what the image is made of.
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+!js/bolid.mjs
+!viewer

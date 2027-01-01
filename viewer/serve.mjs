@@ -23,5 +23,6 @@ export const server = createServer(async (request, response) => {
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const port = Number(process.env.PORT ?? 8123);
-  server.listen(port, '127.0.0.1', () => console.log(`http://localhost:${port}/`));
+  // To this computer only, unless HOST says otherwise (the Dockerfile's does).
+  server.listen(port, process.env.HOST ?? '127.0.0.1', () => console.log(`http://localhost:${port}/`));
 }

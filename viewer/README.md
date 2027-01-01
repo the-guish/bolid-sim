@@ -4,13 +4,23 @@ Eight mechanics problems with a published answer, run by bolid-sim or
 bolid-sim-lite in a browser. Each shows the answer, what the engine gets,
 and a link to the source.
 
+With Docker, and nothing else installed:
+
+```bash
+scripts/viewer.sh
+```
+
+It prints the address when the page is ready; `scripts/viewer.sh down` stops
+it.
+
+Or with Node 20 or later and Rust with its `wasm32-unknown-unknown` target:
+
 ```bash
 cd viewer && npm start
 ```
 
-It builds both engines' WebAssembly (needs the `wasm32-unknown-unknown` Rust
-target) and serves the page at http://localhost:8123 (`PORT` changes it), to
-this computer only. There is nothing to install.
+Either builds both engines' WebAssembly and serves the page at
+http://localhost:8123 (`PORT` changes it), to this computer only.
 
 Change the engine, its steps per second and the problem's own numbers, slow
 it down, or go one step at a time. Drag the picture to look from elsewhere.
@@ -47,6 +57,8 @@ after 40 s, though it should not have moved at all):
 - `src/stage.mjs`: a world, through `../js/bolid.mjs`, and what stands in it.
 - `src/draw.mjs`, `src/main.mjs`, `index.html`: the page.
 - `serve.mjs`: serves the page and the two `.wasm` files, nothing else.
+- `Dockerfile`, `compose.yaml`: the same in a container, for
+  `../scripts/viewer.sh`.
 
 To add a problem, add it to `SCENARIOS` with the link its answer comes from,
 and a line to the tests for each thing the engines get right. What they get

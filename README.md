@@ -123,8 +123,11 @@ To embed an engine, a game ships its `.wasm` file and `js/bolid.mjs`:
 ## viewer
 
 ```bash
-cd viewer && npm start
+scripts/viewer.sh
 ```
+
+It needs only Docker. Without it, with Node and Rust:
+[viewer/README.md](viewer/README.md).
 
 ## Licence
 

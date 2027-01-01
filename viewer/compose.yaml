@@ -1,0 +1,18 @@
+# The viewer in Docker, for this computer only. Start it with
+# scripts/viewer.sh.
+name: bolid-viewer
+
+services:
+  viewer:
+    image: bolid-viewer:local
+    build:
+      context: ..
+      dockerfile: viewer/Dockerfile
+      secrets: [extra_ca]
+    init: true
+    ports:
+      - "127.0.0.1:${PORT:-8123}:8123"
+
+secrets:
+  extra_ca:
+    file: ${EXTRA_CA:-/dev/null}

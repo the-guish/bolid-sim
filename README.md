@@ -26,6 +26,10 @@ Version 0.0.1 holds the groundwork:
 - **viewer**, a page that runs textbook mechanics problems on either engine
   next to their published answers. See [viewer/README.md](viewer/README.md).
 
+Comparisons we would like to add (a real Ferrari on a track, other engines,
+flight), and what each needs:
+[docs/desirable-comparisons.md](docs/desirable-comparisons.md).
+
 ## refgen
 
 The tool:

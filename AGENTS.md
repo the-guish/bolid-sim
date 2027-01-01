@@ -3,9 +3,10 @@
 bolid-sim is a standalone car physics engine project under the MIT licence.
 Version 0.0.1 has `refgen/`, the reference dataset generator (Python,
 PyChrono), `bench/`, which fits engines to its datasets and scores them
-(Node), and `crates/` (Rust): `bolid-sim`, the engine, and
-`bolid-sim-lite`, a small one. See README.md, docs/datasets.md,
-bench/README.md and each crate's README.
+(Node), `crates/` (Rust): `bolid-sim`, the engine, and
+`bolid-sim-lite`, a small one, and `js/`, both engines from JavaScript.
+See README.md, docs/datasets.md, bench/README.md, js/README.md and each
+crate's README.
 
 - **Standalone.** bolid-sim does not depend on, import from or name any
   particular game or app that may use it.
@@ -52,9 +53,17 @@ bench/README.md and each crate's README.
 - **Rust crates** have no dependencies unless one is clearly worth it (and
   permissive), use `f64`, and keep a step free of allocation (each crate's
   `tests/alloc.rs` checks it).
+- **One JavaScript interface.** `js/bolid.mjs` is the engines' C interface
+  (`src/ffi.rs`, the same in both crates) for JavaScript: one file with no
+  dependencies, for Node and browsers, that a game ships next to the
+  `.wasm` file. Nothing else calls the engines' exports by hand: the bench's
+  two adapters go through it. Change it in the same commit as `ffi.rs`
+  (`js/test` holds it to every function the engines export), and keep a
+  step, a readout and a setter free of allocation in it too.
 - **Checks before committing:** `cd refgen && python -m pytest -q` in the
   `bolid-refgen` conda environment (refgen/environment.yml), so the Chrono
   tests run instead of being skipped; `cargo fmt --check`, `cargo clippy
   --all-targets` with no warnings and `cargo test` at the repository root;
-  and `cd bench && npm test` (which builds the crates' WebAssembly first;
-  needs the `wasm32-unknown-unknown` Rust target).
+  and `cd bench && npm test` and `cd js && npm test` (which build the
+  crates' WebAssembly first; they need the `wasm32-unknown-unknown` Rust
+  target).

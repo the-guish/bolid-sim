@@ -16,6 +16,7 @@ bench/
     rapier/           Rapier, through its deterministic WebAssembly build (@bolid-bench/rapier)
     bolid-sim/        this repository's engine (crates/bolid-sim), as WebAssembly, any feature set
     bolid-sim-lite/   this repository's small engine (crates/bolid-sim-lite), as WebAssembly
+                      (both through ../js/bolid.mjs, the engines' JavaScript interface)
     <next>/           one folder per engine, nothing engine-specific anywhere else
   results/            written by `fit` (ignored by git)
 ```

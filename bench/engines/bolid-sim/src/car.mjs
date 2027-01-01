@@ -1,6 +1,9 @@
 // A bolid-sim car for the bench: one world (flat ground z = 0) per car.
+import {
+  BODY, CAR_RESET, CAR_SAMPLE, POSE, WHEEL, WHEEL_SAMPLE, carResetLength, carSampleLength,
+} from '../../../../js/bolid.mjs';
 import { configEntries } from './params.mjs';
-import { BODY_STATE, WHEEL_SAMPLE, loadEngine } from './wasm.mjs';
+import { loadEngine } from './wasm.mjs';
 
 export async function createSimCar(desc, p, { dt }) {
   const engine = await loadEngine();
@@ -9,67 +12,59 @@ export async function createSimCar(desc, p, { dt }) {
 
 class SimCar {
   constructor(engine, desc, p, dt) {
-    const x = engine.x;
-    this.engine = engine;
-    this.x = x;
     this.dt = dt;
     this.n = desc.wheels.length;
-    this.world = x.bolid_world_new();
-    x.bolid_world_add_plane(this.world, 0, 0, 1, 0, 0.6, 1);
-    const cfg = engine.config(configEntries(desc, p));
-    this.pose = engine.alloc(7);
-    engine.f64(this.pose, 7).set([0, 0, 1, 0, 0, 0, 1]);
-    this.car = x.bolid_world_add_car(this.world, cfg, this.pose);
-    x.bolid_config_free(cfg);
-    this.stateLen = BODY_STATE + 2 + this.n;
-    this.sampleLen = BODY_STATE + 2 + WHEEL_SAMPLE * this.n;
-    this.statePtr = engine.alloc(this.stateLen);
-    this.samplePtr = engine.alloc(this.sampleLen);
+    this.world = engine.world();
+    this.world.addPlane(0, 0, 1, 0, 0.6, 1);
+    const pose = engine.buffer(POSE);
+    pose.values.set([0, 0, 1, 0, 0, 0, 1]);
+    this.car = this.world.addCar(configEntries(desc, p), pose);
+    pose.free();
+    this.state = engine.buffer(carResetLength(this.n));
+    this.readout = engine.buffer(carSampleLength(this.n));
   }
 
   reset(s) {
-    const st = this.engine.f64(this.statePtr, this.stateLen);
-    st.set(s.pos, 0);
-    st.set(s.quat, 3);
-    st.set(s.vel, 7);
-    st.set(s.angVel, 10);
-    st[BODY_STATE] = s.gear;
-    st[BODY_STATE + 1] = s.engineRPM;
-    for (let i = 0; i < this.n; i++) st[BODY_STATE + 2 + i] = Number.isFinite(s.wheelOmega[i]) ? s.wheelOmega[i] : 0;
-    this.x.bolid_car_reset(this.world, this.car, this.statePtr);
+    const st = this.state.values;
+    st.set(s.pos, BODY.position);
+    st.set(s.quat, BODY.quaternion);
+    st.set(s.vel, BODY.velocity);
+    st.set(s.angVel, BODY.angularVelocity);
+    st[CAR_RESET.gear] = s.gear;
+    st[CAR_RESET.rpm] = s.engineRPM;
+    for (let i = 0; i < this.n; i++) st[CAR_RESET.wheels + i] = Number.isFinite(s.wheelOmega[i]) ? s.wheelOmega[i] : 0;
+    this.world.resetCar(this.car, this.state);
   }
 
   step(steering, throttle, braking) {
-    this.x.bolid_car_set_inputs(this.world, this.car, steering, throttle, braking);
-    this.x.bolid_world_step(this.world, this.dt);
+    this.world.setInputs(this.car, steering, throttle, braking);
+    this.world.step(this.dt);
   }
 
   sample(out) {
-    this.x.bolid_car_sample(this.world, this.car, this.samplePtr);
-    const o = this.engine.f64(this.samplePtr, this.sampleLen);
+    this.world.sampleCar(this.car, this.readout);
+    const o = this.readout.values;
     for (let k = 0; k < 3; k++) {
-      out.pos[k] = o[k];
-      out.vel[k] = o[7 + k];
-      out.angVel[k] = o[10 + k];
+      out.pos[k] = o[BODY.position + k];
+      out.vel[k] = o[BODY.velocity + k];
+      out.angVel[k] = o[BODY.angularVelocity + k];
     }
-    for (let k = 0; k < 4; k++) out.quat[k] = o[3 + k];
-    out.engineRPM = o[BODY_STATE];
-    out.gear = o[BODY_STATE + 1];
+    for (let k = 0; k < 4; k++) out.quat[k] = o[BODY.quaternion + k];
+    out.engineRPM = o[CAR_SAMPLE.rpm];
+    out.gear = o[CAR_SAMPLE.gear];
     for (let i = 0; i < this.n; i++) {
-      const b = BODY_STATE + 2 + WHEEL_SAMPLE * i;
-      out.wheelOmega[i] = o[b];
-      out.wheelSteer[i] = o[b + 1];
-      out.wheelFz[i] = o[b + 2];
-      out.wheelTravel[i] = o[b + 3];
+      const b = CAR_SAMPLE.wheels + WHEEL_SAMPLE * i;
+      out.wheelOmega[i] = o[b + WHEEL.spin];
+      out.wheelSteer[i] = o[b + WHEEL.steer];
+      out.wheelFz[i] = o[b + WHEEL.load];
+      out.wheelTravel[i] = o[b + WHEEL.travel];
     }
     return out;
   }
 
   dispose() {
-    const { x } = this;
-    x.bolid_world_free(this.world);
-    x.bolid_dealloc(this.pose, 56);
-    x.bolid_dealloc(this.statePtr, 8 * this.stateLen);
-    x.bolid_dealloc(this.samplePtr, 8 * this.sampleLen);
+    this.world.free();
+    this.state.free();
+    this.readout.free();
   }
 }

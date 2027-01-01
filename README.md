@@ -20,6 +20,9 @@ Version 0.0.1 holds the groundwork:
   and collisions, ray-cast cars with TMeasy-style tyres, wheel spin,
   suspension geometry and a full drivetrain. See
   [crates/bolid-sim-lite/README.md](crates/bolid-sim-lite/README.md).
+- **js**, both engines from JavaScript: their C interface as a world with
+  methods, in one file with no dependencies that a game ships next to the
+  `.wasm` file. See [js/README.md](js/README.md).
 
 ## refgen
 
@@ -105,6 +108,15 @@ cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite
 On the bench (11 Chrono vehicles, held-out runs; lower is better)
 bolid-sim scores 0.317 and bolid-sim-lite 0.365, against 0.516 for Jolt
 and 0.498 for Rapier.
+
+## js
+
+```bash
+cd js && npm test
+```
+
+To embed an engine, a game ships its `.wasm` file and `js/bolid.mjs`:
+[js/README.md](js/README.md).
 
 ## Licence
 

@@ -101,7 +101,8 @@ takes a car out of the world and back with
 `bolid_body_set_enabled`, and sets how much of a closing speed a body or a
 static plane or box gives back with `bolid_body_set_restitution` and
 `bolid_static_set_restitution` (0.1 until set; a mesh is given its own when
-added). `bench/engines/bolid-sim-lite/` is a complete
+added), and a body's friction with `bolid_body_set_friction` (0.6 until
+set). `bench/engines/bolid-sim-lite/` is a complete
 example.
 
 Axes are ISO 8855 (x forward, y left, z up), units SI, steering in

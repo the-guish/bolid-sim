@@ -252,6 +252,13 @@ class World {
     this.x.bolid_body_set_restitution(this.ptr, body, restitution);
   }
 
+  // A body's friction against what it slides on and what slides on it (0.6
+  // until set). Where two things meet, the square root of their two values
+  // multiplied counts, so with 0 on either side nothing rubs.
+  setBodyFriction(body, friction) {
+    this.x.bolid_body_set_friction(this.ptr, body, friction);
+  }
+
   // ---------- cars ----------
 
   // A car from a config's [name, index, value] entries (crates/*/src/config.rs:
@@ -266,8 +273,8 @@ class World {
     return car;
   }
 
-  // The car's body, for bodyState, addForce, setBodyEnabled and
-  // setBodyRestitution.
+  // The car's body, for bodyState, addForce, setBodyEnabled,
+  // setBodyRestitution and setBodyFriction.
   carBody(car) {
     return this.x.bolid_car_body(this.ptr, car);
   }

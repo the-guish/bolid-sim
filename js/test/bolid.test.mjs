@@ -285,6 +285,32 @@ each('a light box bounces off a heavy one the host moves', (engine) => {
   for (const e of [1, 0.5]) assert.ok(Math.abs(comesBack(e) - 5 * e) < 0.5 * e, `${comesBack(e)} m/s back at ${e}`);
 });
 
+each('a glancing hit spins two balls unless one is given no friction', (engine) => {
+  // one ball at 5 m/s meets another at rest, off centre, and all of the closing speed comes back
+  const glance = (friction) => {
+    const world = engine.world();
+    world.setGravity(0, 0, 0);
+    const [a, b] = [world.addBall(1, 0.3), world.addBall(1, 0.3)];
+    world.setBodyRestitution(a, 1);
+    if (friction !== undefined) world.setBodyFriction(a, friction);
+    const state = filled(engine, [1, 0.3, 0, ...LEVEL, 0, 0, 0, 0, 0, 0]);
+    world.setBodyState(b, state);
+    state.values.set([-1, 0, 0, ...LEVEL, 5, 0, 0, 0, 0, 0]);
+    world.setBodyState(a, state);
+    const ends = [after(world, a, state, 240), after(world, b, state, 0)];
+    world.free();
+    state.free();
+    const length2 = (v, at) => v[at] ** 2 + v[at + 1] ** 2 + v[at + 2] ** 2;
+    return { spin: ends.reduce((sum, v) => sum + Math.sqrt(length2(v, BODY.angularVelocity)), 0), speed2: ends.reduce((sum, v) => sum + length2(v, BODY.velocity), 0) };
+  };
+  // as they start, they rub: some of the speed goes into spin
+  const rubbed = glance();
+  assert.ok(rubbed.spin > 0.5 && rubbed.speed2 < 24.5, `spin ${rubbed.spin}, speed squared ${rubbed.speed2}`);
+  // one side's 0 is enough: nothing rubs, nothing spins, no speed is lost
+  const smooth = glance(0);
+  assert.ok(smooth.spin < 1e-12 && Math.abs(smooth.speed2 - 25) < 1e-9, `spin ${smooth.spin}, speed squared ${smooth.speed2}`);
+});
+
 each('a cylinder stands, bounces like a disc seen from above, and goes through a mesh', (engine) => {
   // on the ground, on its end: where its half height puts it
   let world = engine.world();

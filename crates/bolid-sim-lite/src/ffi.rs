@@ -246,6 +246,15 @@ pub unsafe extern "C" fn bolid_body_set_restitution(w: *mut World, body: u32, re
     (&mut (*w).bodies)[body as usize].restitution = restitution;
 }
 
+/// A body's friction against what it slides on and what slides on it (0.6
+/// until set; a car's body, its config's `body_friction`). Where two things
+/// meet, the square root of their two values multiplied counts, so with 0
+/// on either side nothing rubs.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_body_set_friction(w: *mut World, body: u32, friction: f64) {
+    (&mut (*w).bodies)[body as usize].friction = friction;
+}
+
 fn write_body(b: &Body, o: &mut [f64]) {
     o[0] = b.pos.x;
     o[1] = b.pos.y;

@@ -1,5 +1,7 @@
 use bolid_sim::car::CarState;
-use bolid_sim::ffi::{bolid_body_set_restitution, bolid_static_set_restitution};
+use bolid_sim::ffi::{
+    bolid_body_set_friction, bolid_body_set_restitution, bolid_static_set_restitution,
+};
 use bolid_sim::shape::{Pose, Shape};
 use bolid_sim::{Body, CarConfig, Features, Inputs, Quat, StaticCollider, Vec3, World};
 
@@ -475,4 +477,37 @@ fn a_light_box_bounces_off_a_heavy_one_the_host_moves() {
             assert!((v - expected).abs() < 0.1 * expected, "{v} vs {expected}");
         }
     }
+}
+
+#[test]
+fn a_glancing_hit_spins_two_balls_unless_one_is_given_no_friction() {
+    // One ball at 5 m/s meets another at rest, off centre; all of the closing
+    // speed comes back. Returns how fast the two turn and move afterwards.
+    let glance = |friction: Option<f64>| {
+        let mut w = weightless();
+        let a = add_moving(&mut w, BALL, 1.0, -1.0, 5.0);
+        let b = add_moving(&mut w, BALL, 1.0, 1.0, 0.0);
+        w.bodies[b].pos.y = 0.3;
+        unsafe {
+            bolid_body_set_restitution(&mut w, a as u32, 1.0);
+            if let Some(f) = friction {
+                bolid_body_set_friction(&mut w, a as u32, f);
+            }
+        }
+        vx_after_a_second(&mut w, a);
+        let (a, b) = (&w.bodies[a], &w.bodies[b]);
+        (
+            a.ang_vel.length() + b.ang_vel.length(),
+            a.vel.length_squared() + b.vel.length_squared(),
+        )
+    };
+    // as they start, they rub: some of the speed goes into spin
+    let (spin, speed2) = glance(None);
+    assert!(spin > 0.5 && speed2 < 24.5, "{spin} {speed2}");
+    // one side's 0 is enough: nothing rubs, nothing spins, no speed is lost
+    let (spin, speed2) = glance(Some(0.0));
+    assert!(
+        spin < 1e-12 && (speed2 - 25.0).abs() < 1e-9,
+        "{spin} {speed2}"
+    );
 }

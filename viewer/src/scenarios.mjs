@@ -111,14 +111,14 @@ const pi = {
 const tower = {
   id: 'tower',
   title: 'Leaning tower of blocks',
-  text: 'Blocks piled over the edge of a table can reach out by half a block for the top one, a quarter for the next, then a sixth, an eighth… With a little less than that the tower stands for good, and with a little more it falls. The engines let it creep, so give it half a minute.',
+  text: 'Blocks piled over the edge of a table can reach out by half a block for the top one, a quarter for the next, then a sixth, an eighth… With a little less than that the tower stands for good, and with a little more it falls. The engines let the blocks slide: a tower counts as fallen here once its top block is 10 cm from where it was put, and comes down minutes later, if at all.',
   source: { name: 'Block-stacking problem, Wikipedia', url: 'https://en.wikipedia.org/wiki/Block-stacking_problem' },
   options: {
     blocks: { label: 'Blocks', value: '3', choices: choices([3, '3'], [5, '5']) },
     share: { label: 'Overhang', value: '0.9', choices: choices([0, 'none: straight up'], [0.8, '80 % of the limit'], [0.9, '90 %'], [0.97, '97 %'], [1.03, '103 %']) },
   },
   view: { yaw: -70, pitch: 10, centre: [0, 0, 0.1], width: 3.2 },
-  seconds: 40, // a tower can creep for half a minute before it falls
+  seconds: 320, // long enough to see the leaning ones that only slide come down
   build(stage, options) {
     const n = Number(options.blocks);
     const share = Number(options.share);

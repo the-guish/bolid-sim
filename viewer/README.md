@@ -124,3 +124,6 @@ engines get right. What they get wrong is written down above.
 ```bash
 cd viewer && npm test
 ```
+
+GitHub runs them on every pull request, and on `main` and the release
+branches (`.github/workflows/viewer.yml`).

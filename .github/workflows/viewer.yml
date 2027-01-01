@@ -1,0 +1,31 @@
+# The viewer's tests: the textbook problems and the cars' regression test, on
+# both engines. They build the engines first, so an engine change that makes
+# cars drive differently, or breaks a problem, fails here.
+name: viewer
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: viewer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: rustup target add wasm32-unknown-unknown
+      - run: npm test
+        working-directory: viewer

@@ -45,15 +45,48 @@ each('a boat is driven, read out and reset', (engine) => {
   assert.ok(s[BODY.velocity] > 15, `${s[BODY.velocity]} m/s`);
   assert.ok(s[BOAT.rpm] > 3000 && s[BOAT.thrust] > 1000 && s[BOAT.immersion] === 1);
   assert.ok(s[BOAT.wet] > 0.05 && s[BOAT.wet] < 0.6 && s[BOAT.wetLength] > 1);
-  world.resetBoat(boat, filled(engine, [5, 6, 1.2, ...LEVEL, 0, 0, 0, 0, 0, 0, 2000]));
+  world.resetBoat(boat, filled(engine, [5, 6, 1.2, ...LEVEL, 0, 0, 0, 0, 0, 0, -20]));
   world.sampleBoat(boat, sample);
   assert.deepEqual(Array.from(sample.values.subarray(0, 3)), [5, 6, 1.2]);
-  assert.ok(Math.abs(sample.values[BOAT.rpm] - 2000) < 1e-9);
+  assert.equal(sample.values[BOAT.spin], -20);
+  assert.ok(Math.abs(sample.values[BOAT.rpm] - 20 * 1.75 * 60) < 1e-9);
   assert.throws(() => world.addBoat([['wheels', 0, 4]], filled(engine, [0, 0, 1, ...LEVEL])), /unknown name/);
   assert.throws(() => world.addBoat([['inertia', 3, 4]], filled(engine, [0, 0, 1, ...LEVEL])), /bad index/);
-  assert.throws(() => world.sampleBoat(boat, state), /a boat's sample needs a buffer of 18 values/);
+  assert.throws(() => world.sampleBoat(boat, state), /a boat's sample needs a buffer of 19 values/);
   assert.throws(() => world.floatBody(world.boatBody(boat)), /floats already/);
   world.free();
+});
+
+each('a boat put back from its own sample goes on as it did: ahead, astern and at rest', (engine) => {
+  const sample = engine.buffer(BOAT_SAMPLE);
+  const end = engine.buffer(BOAT_SAMPLE);
+  const pose = filled(engine, [0, 0, 0.2, ...LEVEL]);
+  for (const throttle of [1, -1, 0]) {
+    const sea = () => {
+      const world = engine.world();
+      world.setWater(0);
+      world.addWave(0.1, 8, 1);
+      world.addBoat([], pose);
+      world.setBoatInputs(0, 0.2, throttle);
+      return world;
+    };
+    const on = (world) => {
+      for (let i = 0; i < 240; i++) world.step(DT);
+      world.sampleBoat(0, end);
+      return Array.from(end.values);
+    };
+    const first = sea();
+    on(first);
+    first.sampleBoat(0, sample);
+    assert.equal(Math.sign(sample.values[BOAT.spin]), throttle);
+    const again = sea();
+    again.setWaterTime(first.waterTime());
+    again.resetBoat(0, sample);
+    const [a, b] = [on(first), on(again)];
+    for (const [i, value] of a.entries()) assert.ok(Math.abs(value - b[i]) < 1e-6 * Math.max(1, Math.abs(value)), `throttle ${throttle}, value ${i}: ${value} ${b[i]}`);
+    first.free();
+    again.free();
+  }
 });
 
 each('the water is where waterHeight says, and comes back with its time', (engine) => {

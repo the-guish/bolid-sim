@@ -309,11 +309,6 @@ impl Boat {
         (self.spin.abs() * self.config.gear_ratio * 60.0).max(self.config.idle_rpm)
     }
 
-    /// Puts the engine at a speed, turning the propeller ahead.
-    pub fn set_rpm(&mut self, rpm: f64) {
-        self.spin = rpm / (60.0 * self.config.gear_ratio);
-    }
-
     /// Adds what the water, the air and the drive do to the boat's body for
     /// the next step.
     pub fn update(&mut self, b: &mut Body, water: &Water, gravity: f64, dt: f64) {
@@ -470,25 +465,43 @@ impl Boat {
         // speed it advances at, as on an open water chart.
         let ratio = c.prop_pitch / d;
         let n = self.spin;
-        let grip = rho * d * d * d * n.abs();
-        let slip = |zero: f64| d * n - along / (zero * ratio);
-        let thrust = 0.42 * ratio * grip * slip(1.08);
-        let torque = 0.06 * ratio * ratio * d * grip * slip(1.2);
+        let grip = |n: f64, zero: f64| rho * d * d * d * n.abs() * (d * n - along / (zero * ratio));
+        let thrust = 0.42 * ratio * grip(n, 1.08);
         self.thrust = if n < 0.0 { c.reverse * thrust } else { thrust };
         b.add_force_at(shaft * self.thrust, p);
 
-        // The engine.
+        // How fast the engine and the water change the propeller's speed.
         let throttle = clamp(self.inputs.throttle, -1.0, 1.0);
         let rated = c.power * 60.0 / (TAU * c.power_rpm);
-        let speed = n.abs() * c.gear_ratio * 60.0 / c.power_rpm;
-        // Against a propeller still turning the other way it pulls fully.
-        let pull = if n * throttle < 0.0 {
-            1.0
-        } else {
-            interp(&TORQUE, speed)
+        let gain = |n: f64| {
+            let speed = n.abs() * c.gear_ratio * 60.0 / c.power_rpm;
+            // Against a propeller still turning the other way it pulls fully.
+            let pull = if n * throttle < 0.0 {
+                1.0
+            } else {
+                interp(&TORQUE, speed)
+            };
+            let brake = ENGINE_BRAKE * (1.0 - throttle.abs()) * n / (n.abs() + 2.0);
+            let engine = rated * c.gear_ratio * (throttle * pull - brake);
+            let torque = 0.06 * ratio * ratio * d * grip(n, 1.2);
+            (engine - torque) / (TAU * c.drive_inertia)
         };
-        let brake = ENGINE_BRAKE * (1.0 - throttle.abs()) * n / (n.abs() + 2.0);
-        let engine = rated * c.gear_ratio * (throttle * pull - brake);
-        self.spin += (engine - torque) / (TAU * c.drive_inertia) * dt;
+        // A large propeller, and the limiter, hold the speed back too hard to
+        // step by what they do now: find the speed whose own gain leads to
+        // it, short of that step.
+        let step = gain(n) * dt;
+        let ahead = |share: f64| gain(n + share * step) * dt / step > share;
+        let (mut low, mut high) = (0.0, 1.0);
+        if step != 0.0 && !ahead(1.0) {
+            for _ in 0..30 {
+                let middle = 0.5 * (low + high);
+                if ahead(middle) {
+                    low = middle;
+                } else {
+                    high = middle;
+                }
+            }
+        }
+        self.spin = n + high * step;
     }
 }

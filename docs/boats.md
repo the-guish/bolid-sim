@@ -41,7 +41,8 @@ buoys, on waves and a current.
 - Waves are sums of sines that run at the speed of their length on deep
   water. `waterHeight(x, y)` is the surface the boats feel, to draw it.
 - The surface depends only on the waves, the current and `waterTime()`. To
-  start a race again exactly, set the time back with the boats.
+  start a race again exactly, set the time back with the boats: `resetBoat`
+  takes a boat's own sample.
 - Loose boxes, balls and cylinders float once `floatBody` is called on them. A
   buoy on a chain is a ball with a force towards its anchor (`addForce`).
 - Cars do not feel the water.
@@ -63,11 +64,11 @@ and turns at about 0.75 g with full steering. Every value of `BoatConfig`
 
 `righting` is a game's aid, not physics. It turns back a boat that leans more
 than about 30°, upside down ones too. Without it, steering hard (60 % or full)
-at speed in waves rolled the default boat over in 23 of 108 runs; with it, in
+at speed in waves rolled the default boat over in 25 of 108 runs; with it, in
 none. Set it to 0 to go without.
 
-Use 60 steps a second or more: 60 and 240 agree within 3 % over a run of
-19 s with a turn in it.
+Use 60 steps a second or more. 60 and 240 agree within 3 % over a run of 19 s
+with a turn in it, and for a boat of 12 m, 8000 kg and 700 kW too.
 
 ## How well it matches
 

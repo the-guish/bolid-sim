@@ -414,7 +414,7 @@ fn full_steering_in_waves_rolls_it_over_only_without_the_righting_aid() {
             };
             let mut w = with_boat(w, c);
             w.bodies[0].vel.x = 20.0;
-            w.boats[0].set_rpm(4500.0);
+            w.boats[0].spin = 43.0;
             run(&mut w, 2.0, 0.0, 1.0);
             let steering = if k % 2 == 0 { 1.0 } else { -1.0 };
             let mut lowest: f64 = 1.0;
@@ -437,4 +437,48 @@ fn comes_up_from_upside_down() {
     run(&mut w, 6.0, 0.0, 0.0);
     assert!(pitch_roll(&w.bodies[0]).1.abs() < 3.0);
     assert!(w.bodies[0].rot.rotate(Vec3::Z).z > 0.99);
+}
+
+#[test]
+fn a_large_propeller_turns_the_same_at_sixty_steps_a_second() {
+    let c = BoatConfig {
+        mass: 8000.0,
+        length: 12.0,
+        beam: 3.6,
+        depth: 1.7,
+        com_x: 4.4,
+        com_z: 0.7,
+        power: 700e3,
+        power_rpm: 3000.0,
+        gear_ratio: 2.0,
+        prop_diameter: 0.7,
+        prop_pitch: 0.9,
+        ..BoatConfig::default()
+    };
+    // Ahead until it is steady, then full astern.
+    let drive = |rate: f64| {
+        let mut w = with_boat(sea(), c.clone());
+        let (mut low, mut high) = (f64::MAX, f64::MIN);
+        w.boats[0].inputs.throttle = 1.0;
+        for i in 0..(20.0 * rate) as usize {
+            w.step(1.0 / rate);
+            if i as f64 > 18.0 * rate {
+                (low, high) = (low.min(w.boats[0].spin), high.max(w.boats[0].spin));
+            }
+        }
+        assert!(high - low < 0.1, "{rate}: it swings from {low} to {high}");
+        let v = speed(&w);
+        w.boats[0].inputs.throttle = -1.0;
+        for _ in 0..(3.0 * rate) as usize {
+            w.step(1.0 / rate);
+        }
+        (high, v, w.boats[0].spin, speed(&w))
+    };
+    let (a, b) = (drive(60.0), drive(960.0));
+    let near = |a: f64, b: f64| (a - b).abs() < 0.03 * b.abs();
+    assert!(a.0 > 20.0 && a.2 < -5.0, "{a:?}");
+    assert!(
+        near(a.0, b.0) && near(a.1, b.1) && near(a.2, b.2) && near(a.3, b.3),
+        "{a:?} {b:?}"
+    );
 }

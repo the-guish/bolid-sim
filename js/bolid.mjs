@@ -53,14 +53,16 @@ export const CONTACT_AT = Object.freeze({
 // static box) or a mesh.
 export const CONTACT_KIND = Object.freeze({ body: 0, static: 1, mesh: 2 });
 
-// A boat's reset: a body state, then the engine's rpm.
+// A boat's reset: a body state, then the propeller's speed (turns per second,
+// negative astern). A sample begins with one, so a sample is a reset too.
 export const BOAT_RESET = 14;
 
-// A boat's sample: a body state, the engine's rpm, the propeller's thrust (N,
-// negative astern) and the share of it under water, the share of the bottom
-// that is wet (0: in the air) and the wetted length along the keel (m).
-export const BOAT_SAMPLE = 18;
-export const BOAT = Object.freeze({ rpm: 13, thrust: 14, immersion: 15, wet: 16, wetLength: 17 });
+// A boat's sample: a reset, the engine's rpm (never under idle), the
+// propeller's thrust (N, negative astern) and the share of it under water, the
+// share of the bottom that is wet (0: in the air) and the wetted length along
+// the keel (m).
+export const BOAT_SAMPLE = 19;
+export const BOAT = Object.freeze({ spin: 13, rpm: 14, thrust: 15, immersion: 16, wet: 17, wetLength: 18 });
 
 // How many values a car's reset and its sample take.
 export const carResetLength = (wheels) => CAR_RESET.wheels + wheels;
@@ -433,7 +435,8 @@ class World {
     this.x.bolid_boat_set_inputs(this.ptr, boat, steering, throttle, trim);
   }
 
-  // Starts the boat again from a buffer of BOAT_RESET values.
+  // Starts the boat again from a buffer of BOAT_RESET values, or from a
+  // sample of it. Its inputs stay as they were set.
   resetBoat(boat, buffer) {
     this.x.bolid_boat_reset(this.ptr, boat, at(buffer, BOAT_RESET, "a boat's reset"));
   }

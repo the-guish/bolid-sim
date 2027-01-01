@@ -55,8 +55,8 @@ What a buffer holds, by position (the names are exported):
 | a body's state | `BODY_STATE`, 13 | `BODY`: a pose, velocity (3), angular velocity (3), world frame |
 | a car's reset | `carResetLength(wheels)` | `CAR_RESET`: a body state, gear, engine rpm, then each wheel's spin speed |
 | a car's sample | `carSampleLength(wheels)` | `CAR_SAMPLE`: a body state, engine rpm, gear, then `WHEEL_SAMPLE` (12) values per wheel |
-| a boat's reset | `BOAT_RESET`, 14 | a body state, then the engine's rpm |
-| a boat's sample | `BOAT_SAMPLE`, 18 | `BOAT`: a body state, engine rpm, thrust, the propeller's share under water, the bottom's wet share, the wetted length |
+| a boat's reset | `BOAT_RESET`, 14 | a body state, then the propeller's speed (turns per second, negative astern) |
+| a boat's sample | `BOAT_SAMPLE`, 19 | `BOAT`: a reset (so a sample is one too), engine rpm, thrust, the propeller's share under water, the bottom's wet share, the wetted length |
 | contacts | `CONTACT` (11) each | `CONTACT_AT`: the body, the kind of the other thing, its index, the point (3), the normal (3), the depth, the impulse |
 
 A wheel's values in a sample (`WHEEL`): spin speed, steering angle, normal

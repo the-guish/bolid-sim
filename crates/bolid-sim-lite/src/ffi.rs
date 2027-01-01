@@ -14,9 +14,10 @@
 //! - contact, 11 values: the body, the kind of the other thing (0 a body, 1
 //!   a static, 2 a mesh), the other thing's index, the point (3), the normal
 //!   from the other thing to the body (3), the depth and the impulse.
-//! - boat reset: body state (13), engine rpm.
-//! - boat sample: body state (13), engine rpm, the propeller's thrust and the
-//!   share of it under water, the share of the bottom that is wet, and the
+//! - boat reset: body state (13), the propeller's speed (turns per second,
+//!   negative astern).
+//! - boat sample: a boat reset (14), engine rpm, the propeller's thrust and
+//!   the share of it under water, the share of the bottom that is wet, and the
 //!   wetted length along the keel.
 //! - triangle mesh: vertices as `f64` x y z, triangles as `u32` vertex
 //!   indices, three each.
@@ -36,7 +37,7 @@ pub const BODY_STATE: usize = 13;
 pub const WHEEL_SAMPLE: usize = 12;
 pub const CONTACT: usize = 11;
 pub const BOAT_RESET: usize = 14;
-pub const BOAT_SAMPLE: usize = 18;
+pub const BOAT_SAMPLE: usize = 19;
 
 unsafe fn slice<'a>(ptr: *const f64, len: usize) -> &'a [f64] {
     core::slice::from_raw_parts(ptr, len)
@@ -622,7 +623,7 @@ pub unsafe extern "C" fn bolid_boat_set_inputs(
 pub unsafe extern "C" fn bolid_boat_reset(w: *mut World, boat: u32, state: *const f64) {
     let body = (&(*w).boats)[boat as usize].body;
     bolid_body_set_state(w, body as u32, state);
-    (&mut (*w).boats)[boat as usize].set_rpm(slice(state, BOAT_RESET)[BODY_STATE]);
+    (&mut (*w).boats)[boat as usize].spin = slice(state, BOAT_RESET)[BODY_STATE];
 }
 
 #[no_mangle]
@@ -631,5 +632,5 @@ pub unsafe extern "C" fn bolid_boat_sample(w: *const World, boat: u32, out: *mut
     let b = &w.boats[boat as usize];
     let o = slice_mut(out, BOAT_SAMPLE);
     write_body(&w.bodies[b.body], o);
-    o[BODY_STATE..].copy_from_slice(&[b.rpm(), b.thrust, b.immersion, b.wet, b.wet_length]);
+    o[BODY_STATE..].copy_from_slice(&[b.spin, b.rpm(), b.thrust, b.immersion, b.wet, b.wet_length]);
 }

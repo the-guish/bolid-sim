@@ -65,7 +65,7 @@ cd viewer && npm run known-issues
 
 They are kept out of `npm test`, so that a failure there is always new. On
 GitHub they are the check **Known issues to solve**, which is red until the
-last of them is solved; **Nothing broke** is the one that must be green.
+last of them is solved; **Engine checks** is the one that must be green.
 Both engines have all five, by the same amounts.
 
 | Issue | Should be | Is, at 240 steps a second | Smaller steps |

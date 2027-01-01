@@ -11,6 +11,9 @@
 //!   values: spin speed, steering angle, normal load, travel, in contact
 //!   (0/1), tyre force forward and left, the contact point's slip velocity
 //!   forward and left (along the ground), and the contact point (3).
+//! - contact, 11 values: the body, the kind of the other thing (0 a body, 1
+//!   a static, 2 a mesh), the other thing's index, the point (3), the normal
+//!   from the other thing to the body (3), the depth and the impulse.
 //! - triangle mesh: vertices as `f64` x y z, triangles as `u32` vertex
 //!   indices, three each.
 #![allow(clippy::missing_safety_doc)]
@@ -20,10 +23,12 @@ use crate::car::{CarConfig, CarState, Inputs};
 use crate::math::{Quat, Vec3};
 use crate::mesh::TriMesh;
 use crate::shape::{Pose, Shape};
+use crate::solver::Fixed;
 use crate::world::{StaticCollider, World};
 
 pub const BODY_STATE: usize = 13;
 pub const WHEEL_SAMPLE: usize = 12;
+pub const CONTACT: usize = 11;
 
 unsafe fn slice<'a>(ptr: *const f64, len: usize) -> &'a [f64] {
     core::slice::from_raw_parts(ptr, len)
@@ -67,6 +72,59 @@ pub unsafe extern "C" fn bolid_world_free(w: *mut World) {
 #[no_mangle]
 pub unsafe extern "C" fn bolid_world_step(w: *mut World, dt: f64) {
     (*w).step(dt);
+}
+
+/// How many contact points the last step had.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_contact_count(w: *const World) -> u32 {
+    (*w).contact_count() as u32
+}
+
+/// Writes up to `max` of the last step's contact points, in the order the
+/// step found them, and returns how many it wrote. Each is `CONTACT` (11)
+/// values:
+/// - the body;
+/// - the kind of the other thing: 0 a body, 1 a static, 2 a mesh;
+/// - the other thing's index (of a static, as adding a plane or a static box
+///   returned it; of a mesh, as adding it returned);
+/// - the point (3, world);
+/// - the normal (3), from the other thing to the body;
+/// - the depth, m (negative: not yet touching);
+/// - the impulse along the normal that the step applied to the body, and
+///   against the normal to another body, N s (0: they did not push).
+///
+/// Of two bodies, "the body" is the one added later. Point and depth are
+/// from where things were before the step moved them.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_contacts(w: *const World, out: *mut f64, max: u32) -> u32 {
+    let contacts = (*w).contacts();
+    let n = contacts.len().min(max as usize);
+    if n == 0 {
+        return 0;
+    }
+    let out = slice_mut(out, CONTACT * n);
+    for (k, c) in contacts[..n].iter().enumerate() {
+        let (kind, other) = match (c.a, c.fixed) {
+            (Some(a), _) => (0.0, a),
+            (None, Fixed::Static(i)) => (1.0, i),
+            (None, Fixed::Mesh(i)) => (2.0, i),
+        };
+        let p = c.point;
+        out[CONTACT * k..CONTACT * (k + 1)].copy_from_slice(&[
+            c.b as f64,
+            kind,
+            other as f64,
+            p.point.x,
+            p.point.y,
+            p.point.z,
+            p.normal.x,
+            p.normal.y,
+            p.normal.z,
+            p.depth,
+            c.impulse(),
+        ]);
+    }
+    n as u32
 }
 
 #[no_mangle]

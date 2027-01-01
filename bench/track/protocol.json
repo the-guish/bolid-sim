@@ -1,0 +1,32 @@
+{
+  "description": "How every engine is fitted and scored on the track recordings. Engine-independent: change it for all engines at once, never for one.",
+  "step_hz": 240,
+  "compare_every": 2,
+  "max_windows_per_stage": 48,
+  "max_eval_windows_per_scenario": 40,
+  "stages": [
+    {
+      "name": "longitudinal",
+      "scenarios": { "accelerating": { "window": "whole" }, "braking": { "window": "whole" } },
+      "channels": ["vx", "ax", "pitch"]
+    },
+    {
+      "name": "steady",
+      "scenarios": { "cornering": { "window": "whole" } },
+      "channels": ["yaw_rate", "ay", "sideslip", "roll", "vx"]
+    },
+    {
+      "name": "transient",
+      "scenarios": { "braking_into_turn": { "window": "whole" } },
+      "channels": ["yaw_rate", "ay", "sideslip", "roll", "pitch", "vx"]
+    }
+  ],
+  "stage_sigma": 0.2,
+  "final": { "description": "As in ../shared/src/protocol.json", "budget_share": 0.4, "sigma": 0.05 },
+  "summaries": {
+    "accelerating": "speed_change",
+    "braking": "distance",
+    "cornering": "peak_ay",
+    "braking_into_turn": "peak_yaw_rate"
+  }
+}

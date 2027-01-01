@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { createSimCar } from './car.mjs';
 import { FEATURES, features, variantName } from './features.mjs';
-import { parameterSpace } from './params.mjs';
+import { configEntries, parameterSpace } from './params.mjs';
 import { loadEngine } from './wasm.mjs';
 
 const crate = readFileSync(new URL('../../../../crates/bolid-sim/Cargo.toml', import.meta.url), 'utf8');
@@ -16,5 +16,6 @@ export default {
   features,
   init: async () => { await loadEngine(); },
   parameterSpace,
+  configEntries,
   createCar: createSimCar,
 };

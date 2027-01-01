@@ -20,22 +20,26 @@ let trails;
 let playing = true;
 let owed = 0; // seconds the run is behind the clock
 
-// The engine chosen, and its baseline.
+const json = (path) => fetch(new URL(path, import.meta.url)).then((r) => r.json());
+
+// The engine chosen, its baseline, and the track car with its own.
 async function engine() {
   const name = $('engine').value;
   engines[name] ??= Promise.all([
     loadEngine(new URL(`../../target/wasm32-unknown-unknown/release/${BUILDS[name]}.wasm`, import.meta.url)),
-    fetch(new URL(`../baselines/${name}.json`, import.meta.url)).then((r) => r.json()),
+    json(`../baselines/${name}.json`),
+    json('../cars/track-car.json'),
+    json(`../baselines/track-car/${name}.json`),
   ]);
   return engines[name];
 }
 
 // Starts the scenario again, as the controls say.
 async function restart() {
-  const [loaded, baseline] = await engine();
+  const [loaded, baseline, cars, track] = await engine();
   stage?.free();
   stage = new Stage(loaded, 1 / Number($('rate').value));
-  run = scenario.build(stage, options, baseline);
+  run = scenario.build(stage, options, { ...baseline, track: { ...track, config: cars.engines[$('engine').value].config } });
   trails = (run.trails ?? []).map((thing) => ({ thing, points: [[...thing.p]] }));
   owed = 0;
   show();

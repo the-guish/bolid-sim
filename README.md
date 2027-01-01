@@ -26,8 +26,9 @@ Version 0.0.1 holds the groundwork:
 - **viewer**, a page that runs textbook mechanics problems on either engine
   next to their published answers. See [viewer/README.md](viewer/README.md).
 
-Comparisons we would like to add (a real Ferrari on a track, other engines,
-flight), and what each needs:
+The bench also fits our two engines to a **real car**, a racing car recorded
+on a track: [bench/track/README.md](bench/track/README.md). Comparisons we
+would still like to add (other engines, flight), and what each needs:
 [docs/desirable-comparisons.md](docs/desirable-comparisons.md).
 
 ## refgen
@@ -102,6 +103,12 @@ cd bench && npm install && npm test
 cd bench && npm run bench -- fit --engine jolt --dataset ../datasets/reference --jobs 4
 ```
 
+The real car, from downloading its recordings to its fitted specs:
+
+```bash
+cd bench && npm run track -- all
+```
+
 ## crates
 
 ```bash
@@ -138,3 +145,7 @@ It needs only Docker. Without it, with Node and Rust:
 MIT, see [LICENSE](LICENSE). Generated datasets include copies of Project
 Chrono's vehicle data files, which stay under Chrono's BSD-3-Clause licence
 ([refgen/licenses/chrono-LICENSE.txt](refgen/licenses/chrono-LICENSE.txt)).
+The track car's specs (`bench/track/car.json`, `viewer/cars/track-car.json`)
+are made from [2014 Targa Sixty-Six](https://purl.stanford.edu/hd122pw0365)
+by Kegelman, Harbott and Gerdes, Stanford Digital Repository, under the
+[Open Data Commons Attribution License v1.0](https://opendatacommons.org/licenses/by/1-0/).

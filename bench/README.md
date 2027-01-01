@@ -18,6 +18,7 @@ bench/
     bolid-sim-lite/   this repository's small engine (crates/bolid-sim-lite), as WebAssembly
                       (both through ../js/bolid.mjs, the engines' JavaScript interface)
     <next>/           one folder per engine, nothing engine-specific anywhere else
+  track/              a real car's recordings in place of a dataset (track/README.md)
   results/            written by `fit` (ignored by git)
 ```
 
@@ -120,6 +121,11 @@ and a car with:
 | `step(steering, throttle, braking)` | advance one fixed step `dt`; inputs as in the dataset (steering in [-1, 1], positive left) |
 | `sample(out)` | fill `out` (`shared/src/kinematics.mjs` `newSample`) with the state in the same terms, plus `wheelSteer`, `wheelFz`, `wheelTravel` |
 | `dispose()` | free the car |
+| `gear(gear, open)` | optional: the gear a driver has selected and whether the clutch is open, in place of the automatic gearbox. Called before each step for a car whose driver shifts (`desc.manual`); an engine without it goes on shifting by itself |
+
+An engine whose car is a list of numbers can also export `configEntries(desc,
+values)`, which returns them as `[name, index, value]`: that is what lets a
+fitted car be written down and driven outside the bench (`track/src/specs.mjs`).
 
 The body frame must be the dataset's reference vehicle frame (x forward,
 y left, z up) with its origin at the centre of mass; `kinematics.mjs`

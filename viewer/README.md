@@ -126,17 +126,42 @@ cd viewer && npm run baseline
 
 It says how far each manoeuvre moved. Commit the files with the change.
 
+### The track car
+
+**Track car** does the same with a real car's fitted specs,
+`cars/track-car.json`: a mid-engined racing car of the 1960s, 982 kg, fitted
+for each engine to recordings of it on a track
+([bench/track](../bench/track/README.md)). None of the recorded driving is
+here: what it does is written for this test.
+
+| Driving | What it freezes |
+|---|---|
+| `through_the_gears` | engine, gears, clutch and drag: full throttle from 22 m/s, 2nd to 5th |
+| `braking_into_a_turn` | brakes, downshifts and the weight moving forward as the car starts to turn, from 55 m/s |
+| `at_the_limit` | grip: steering a little more every second at 25 m/s until the tyres give no more |
+| `left_right` | how quickly it changes direction at 30 m/s |
+
+Its checkpoints are in `baselines/track-car/`, with the limits above. They are
+the engines' own past, too: **how close the car is to the real one** is in
+`bench/track/README.md`. To record only these:
+
+```bash
+cd viewer && npm run baseline -- track-car
+```
+
 ## The files
 
 - `src/scenarios.mjs`, `src/cars.mjs`: the problems. Each puts its bodies
   on a stage and measures them. No drawing, so the tests run them in Node.
 - `src/manoeuvres.mjs`, `baseline.mjs`, `baselines/`: the regression test for
   cars, what records it, and what it is held to.
+- `src/track-car.mjs`, `cars/track-car.json`: the same for the track car, and
+  its specs.
 - `src/stage.mjs`: a world, through `../js/bolid.mjs`, and what stands in it.
 - `src/draw.mjs`, `src/main.mjs`, `index.html`: the page.
 - `test/known-issues.mjs`, `test/github-summary.mjs`: the tests that fail until
   an issue is solved, and what writes the tables GitHub shows.
-- `serve.mjs`: serves the page, the baselines and the two `.wasm` files,
+- `serve.mjs`: serves the page, the baselines, the track car and the two `.wasm` files,
   nothing else.
 - `Dockerfile`, `compose.yaml`: the same in a container, for
   `../scripts/viewer.sh`.

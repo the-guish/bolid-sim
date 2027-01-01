@@ -14,7 +14,8 @@
   },
   "scripts": {
     "pretest": "npm run build --workspaces --if-present",
-    "test": "node --test --test-reporter=dot \"shared/test/*.test.mjs\" \"engines/*/test/*.test.mjs\"",
-    "bench": "node shared/src/cli.mjs"
+    "test": "node --test --test-reporter=dot \"shared/test/*.test.mjs\" \"engines/*/test/*.test.mjs\" \"track/test/*.test.mjs\"",
+    "bench": "node shared/src/cli.mjs",
+    "track": "node track/src/cli.mjs"
   }
 }

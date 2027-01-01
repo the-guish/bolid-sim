@@ -1,7 +1,7 @@
 // bolid-sim-lite adapter for the bolid-sim bench (contract: bench/README.md).
 import { readFileSync } from 'node:fs';
 import { createLiteCar } from './car.mjs';
-import { parameterSpace } from './params.mjs';
+import { configEntries, parameterSpace } from './params.mjs';
 import { loadEngine } from './wasm.mjs';
 
 const crate = readFileSync(new URL('../../../../crates/bolid-sim-lite/Cargo.toml', import.meta.url), 'utf8');
@@ -13,5 +13,6 @@ export default {
   version,
   init: async () => { await loadEngine(); },
   parameterSpace,
+  configEntries,
   createCar: createLiteCar,
 };

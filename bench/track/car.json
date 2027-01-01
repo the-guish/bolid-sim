@@ -1,0 +1,25 @@
+{
+  "what": "A mid-engined racing car of the 1960s, as measured for the recordings it was driven in",
+  "source": {
+    "title": "2014 Targa Sixty-Six",
+    "authors": "John C. Kegelman, Lene K. Harbott and J. Christian Gerdes",
+    "published": "Stanford Digital Repository, 2016",
+    "url": "https://purl.stanford.edu/hd122pw0365",
+    "licence": "Open Data Commons Attribution License v1.0 (https://opendatacommons.org/licenses/by/1-0/)",
+    "changes": "the vehicle parameter file's values, in SI units; its tables of suspension and steering kept as ratios"
+  },
+  "mass": 982,
+  "wheel_mass_on_scales": { "fl": 219, "fr": 219, "rl": 257, "rr": 287 },
+  "front_axle_to_centre_of_mass": 1.33,
+  "centre_of_mass_to_rear_axle": 1.07,
+  "track": { "front": 1.35, "rear": 1.35 },
+  "rolling_circumference": { "front": 1.99, "rear": 2.13 },
+  "gear_ratios": [2.21, 1.67, 1.25, 1, 0.82],
+  "final_drive": 5.12,
+  "wheel_travel_per_sensor_travel": { "front": 3, "rear": 4 },
+  "road_wheel_degrees_per_steering_wheel_degree": 0.075,
+  "recordings": [
+    { "id": "day2-session1", "split": "train", "file": "20140222_01_01", "bytes": 301661780, "sha1": "0917d1788ad13f21ae10118d2ba189cf7b7c796f" },
+    { "id": "day2-session2", "split": "validation", "file": "20140222_02_01", "bytes": 288192044, "sha1": "44e9798d988894a680f5c4b09254ced273a220b1" }
+  ]
+}

@@ -14,6 +14,7 @@ import { summarise, summaryError } from '../src/metrics.mjs';
 import { fromUnit, toUnit } from '../src/params.mjs';
 import { windowsForRun } from '../src/replay.mjs';
 import { buildReport, reportMarkdown } from '../src/report.mjs';
+import { pedal, UNKNOWNS, withUnknowns } from '../src/unknowns.mjs';
 import { TOY_GAIN, writeDataset } from './helpers.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'bolid-bench-'));
@@ -152,6 +153,33 @@ describe('fitting', () => {
     const ws = planWindows(runs, PROTOCOL);
     assert.equal(ws.length, 4);
     assert.ok(ws.every((w) => w.t0 === 1 && w.t1 === 5));
+  });
+
+  test('a dataset can say itself what is held out', () => {
+    const runs = ['a', 'b', 'c'].map((run_id) => ({ meta: { run_id, scenario: 'throttle_step', split: run_id === 'c' ? 'validation' : 'train' } }));
+    assert.deepEqual(splitRuns(runs, PROTOCOL), { a: 'train', b: 'train', c: 'validation' });
+  });
+
+  test('what was not measured of a car is fitted with the engine; a car described whole is left alone', () => {
+    const whole = { mass: 1 };
+    assert.equal(withUnknowns(whole, {}), whole);
+    const guessed = {
+      unknowns: UNKNOWNS, comHeight: 0.42, inertia: [[1, 0, 0], [0, 2, 0], [0, 0, 3]],
+      wheels: [{ rollingRadius: 0.3, position: [1, 0.5, -0.12] }], engine: { maxRPM: 7000, torqueCurve: [[1000, 100], [5000, 200], [7000, 150]] },
+    };
+    const values = { car_height: 0.5, car_turning_inertia: 2, car_torque_low: 0.5, car_torque_high: 0.8, car_throttle_knee: 0.2 };
+    const d = withUnknowns(guessed, values);
+    assert.deepEqual(d.inertia, [[1, 0, 0], [0, 4, 0], [0, 0, 6]]);
+    assert.deepEqual(d.wheels[0].position, [1, 0.5, -0.2]);
+    assert.deepEqual(d.engine.torqueCurve, [[1000, 50], [5000, 200], [7000, 120]]);
+    assert.equal(guessed.comHeight, 0.42);
+  });
+
+  test('a throttle pedal gives most of the torque early, and all of it at the end', () => {
+    assert.equal(pedal(0.3, undefined), 0.3);
+    assert.equal(pedal(0, 0.15), 0);
+    assert.ok(Math.abs(pedal(1, 0.15) - 1) < 1e-12);
+    assert.ok(pedal(0.25, 0.15) > 0.8);
   });
 
   test('windows of a slow ramp to the limit stop where the lateral acceleration peaks', () => {

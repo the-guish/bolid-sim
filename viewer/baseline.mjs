@@ -1,7 +1,8 @@
 // Records the baselines again (npm run baseline): each engine's default car
 // through every manoeuvre, as it drives now. Run it when a change to an
-// engine was meant to change how cars drive, and commit what it writes with
-// that change: the diff is what the change did.
+// engine was meant to change how cars drive and a human has agreed to it
+// (../AGENTS.md), and commit what it writes with that change: the diff is
+// what the change did.
 
 import { readFile, writeFile } from 'node:fs/promises';
 import { loadEngine } from '../js/bolid.mjs';

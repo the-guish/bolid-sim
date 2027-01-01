@@ -37,7 +37,7 @@ for (const name of ENGINES) {
   for (const id of Object.keys(MANOEUVRES)) {
     test(`${name}: drives ${id} as in its baseline`, () => {
       const { far, got, want } = worst(id);
-      assert.ok(far <= 1, `${far.toFixed(1)} times a limit off at ${got[0]} s: [${got}], not [${want}]. If cars were meant to drive differently: npm run baseline`);
+      assert.ok(far <= 1, `${far.toFixed(1)} times a limit off at ${got[0]} s: [${got}], not [${want}]. If cars were meant to drive differently, AGENTS.md says how to change this: a human must agree first`);
     });
   }
 

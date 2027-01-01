@@ -94,7 +94,8 @@ The limits, at 240 steps a second: 1 % of the distance driven (at least
 grip, 2 % more mass or 2 % weaker brakes; 5 % less cornering stiffness slips
 through.
 
-When a change to an engine is meant to change how cars drive:
+When a change to an engine is meant to change how cars drive, and a human has
+agreed to it (mandatory: [AGENTS.md](../AGENTS.md)):
 
 ```bash
 cd viewer && npm run baseline

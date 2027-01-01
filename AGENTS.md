@@ -68,8 +68,30 @@ viewer/README.md and each crate's README.
 - **Car baselines** (`viewer/baselines/`) are each engine's own past driving,
   committed as a regression test, not a dataset or a reference. Record them
   again (`npm run baseline`) only when a change was meant to change how cars
-  drive, in the same commit, and say why. To do: take them from Chrono
-  (docs/chrono-checkpoints.md).
+  drive, with a human's consent (next rule), in the same commit, and say why.
+  To do: take them from Chrono (docs/chrono-checkpoints.md).
+- **Changing the viewer's tests needs a human's consent.** This is mandatory.
+  - It covers everything that decides whether they pass: `viewer/test/`, the
+    baselines, `.github/workflows/viewer.yml`, and the setup, published
+    answers, limits and step rates in `viewer/src/` and
+    `viewer/baseline.mjs`. Changing means editing, recording again,
+    loosening, skipping or removing. Adding a test is free.
+  - **Ask first.** Before changing one, tell the human which test, what it
+    checks now, what it would check, and why, and wait for a clear yes to
+    that change. A general request ("fix the tests", "make CI pass") is not
+    one. Without it, leave the test failing and say so.
+  - **Show it in the pull request.** Its description starts, before anything
+    else, with this warning, one line for each test changed:
+
+    ```markdown
+    > [!WARNING]
+    > **This pull request changes tests** (agreed with a human)
+    > - `<test>`: <what it checked> → <what it checks now>, because <why>
+    ```
+
+    Keep the list true as the pull request changes. A baseline recorded again
+    is one line for each engine and manoeuvre that moved, and by how much, as
+    `npm run baseline` prints it.
 - **Checks before committing:** `cd refgen && python -m pytest -q` in the
   `bolid-refgen` conda environment (refgen/environment.yml), so the Chrono
   tests run instead of being skipped; `cargo fmt --check`, `cargo clippy

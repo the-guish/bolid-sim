@@ -67,7 +67,7 @@ point (3). A buffer shorter than a call needs is refused.
 |---|---|
 | The world | `step(dt)`, `setGravity(x, y, z)`, `free()` |
 | What never moves | `addPlane(nx, ny, nz, offset, friction, grip)`, `addStaticBox(pose, hx, hy, hz, friction, grip)`, `addMesh(vertices, triangles, friction, restitution, grip)`, `setStaticRestitution(index, restitution)` |
-| Bodies | `addBox(mass, hx, hy, hz)`, `addBall(mass, radius)`, `bodyState(body, buffer)`, `setBodyState(body, buffer)`, `addForce(body, fx, fy, fz, px, py, pz)`, `setBodyEnabled(body, enabled)`, `setBodyRestitution(body, restitution)` |
+| Bodies | `addBox(mass, hx, hy, hz)`, `addBall(mass, radius)`, `addCylinder(mass, radius, halfHeight)`, `bodyState(body, buffer)`, `setBodyState(body, buffer)`, `addForce(body, fx, fy, fz, px, py, pz)`, `setBodyEnabled(body, enabled)`, `setBodyRestitution(body, restitution)` |
 | Cars | `addCar(entries, pose)`, `carBody(car)`, `wheelCount(car)`, `setInputs(car, steering, throttle, braking)`, `setGear(car, gear, automatic)`, `setDeclutched(car, open)`, `resetCar(car, buffer)`, `sampleCar(car, buffer)`, `setWheelGrip(car, wheel, grip)`, `setWheelBrake(car, wheel, share)` |
 
 `friction` is for bodies sliding on a surface; `grip` multiplies the tyres'
@@ -79,7 +79,9 @@ until set (a car's body, its config's `body_restitution`); `index` is what
 (`crates/*/src/config.rs`: `mass`, `wheel.spring_rate` with the wheel as
 index, and in bolid-sim `feature.<name>`...); an unknown name or a bad
 index is refused.
-Wheels ride a mesh and boxes hit it; a ball goes through it.
+Wheels ride a mesh and boxes hit it; a ball or a cylinder goes through it. A
+cylinder's axis is its own z, so until turned it stands on its end, like a
+can or a disc lying flat.
 
 A world needs no cars. With gravity off and forces of the host's own it is
 a plain world of bodies:

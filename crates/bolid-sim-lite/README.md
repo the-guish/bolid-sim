@@ -2,25 +2,29 @@
 
 A small, deterministic car physics engine for games, in Rust with no
 dependencies, built for WebAssembly. It is held to 15,000 lines (counted
-after `cargo fmt`, tests included) and is about 3,650 now; see [Size](#size).
+after `cargo fmt`, tests included) and is about 7,100 now; see [Size](#size).
 
 ```bash
 cargo test -p bolid-sim-lite
 cargo build --release --target wasm32-unknown-unknown -p bolid-sim-lite
-# -> target/wasm32-unknown-unknown/release/bolid_sim_lite.wasm (about 120 KB)
+# -> target/wasm32-unknown-unknown/release/bolid_sim_lite.wasm (about 195 KB)
 ```
 
 ## What it simulates
 
-- **A rigid body world** at a fixed step: dynamic boxes and spheres,
-  static boxes, spheres and planes (`shape.rs`), and static triangle meshes
+- **A rigid body world** at a fixed step: dynamic boxes, spheres
+  and cylinders, static boxes, spheres and planes (`shape.rs`), and static triangle meshes
   for tracks (`mesh.rs`: ground, banking, walls, ramps and bridges as
-  two-sided triangles in a grid, that wheels ride and boxes hit; a box
+  two-sided triangles in a grid, that wheels ride and boxes hit,
+  while spheres and cylinders pass through; a box
   catches on a mesh's edges only where they are sharp, its border or a
   bend of more than 30°, so it slides over a smooth surface's grid, and a
   corner past a wall's top or a ledge's edge isn't through its face);
   contacts found by separating axes
-  with face clipping for boxes (`collide.rs`), solved by sequential impulses
+  with face clipping for boxes (`collide.rs`), and for a cylinder in any
+  attitude against a box or another cylinder by GJK, EPA and a last step to
+  the exact normal (`convex.rs`: the way out it finds is within 0.01% of the
+  shortest, or 0.1% a metre deep in round shapes), solved by sequential impulses
   with Coulomb friction, restitution and speculative contacts
   (`solver.rs`). A body caught deep inside something is eased out at 2 m/s
   at most (`max_push`), and one turning freely in the air keeps its angular
@@ -84,7 +88,7 @@ From JavaScript, use `js/bolid.mjs` (see `js/README.md`): the C interface
 below as a world with methods, in one file to ship next to the `.wasm`
 file. Underneath, it instantiates the `.wasm` file (it imports nothing) and
 uses the C interface in `src/ffi.rs`: `bolid_world_new`, `bolid_world_add_plane`
-/ `_add_static_box` / `_add_mesh` / `_add_body`, `bolid_config_new` and `bolid_config_set`
+/ `_add_static_box` / `_add_mesh` / `_add_body` / `_add_cylinder`, `bolid_config_new` and `bolid_config_set`
 (values by name, such as `wheel.spring_rate` or `tyre.mu_y`, with an index
 for the wheel, gear or curve point; see `src/config.rs`),
 `bolid_world_add_car`, `bolid_car_set_inputs`, `bolid_world_step`,

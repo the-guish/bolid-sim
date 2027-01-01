@@ -182,6 +182,23 @@ pub unsafe extern "C" fn bolid_world_add_body(
     (*w).add_body(Body::solid(shape, mass)) as u32
 }
 
+/// Dynamic solid cylinder along its own z axis, so it stands on its end
+/// until turned; returns the body index. Like a sphere, it passes through
+/// triangle meshes.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_add_cylinder(
+    w: *mut World,
+    mass: f64,
+    radius: f64,
+    half_height: f64,
+) -> u32 {
+    let shape = Shape::Cylinder {
+        radius,
+        half_height,
+    };
+    (*w).add_body(Body::solid(shape, mass)) as u32
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn bolid_body_get_state(w: *const World, body: u32, out: *mut f64) {
     let b = &(&(*w).bodies)[body as usize];

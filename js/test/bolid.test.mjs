@@ -285,6 +285,56 @@ each('a light box bounces off a heavy one the host moves', (engine) => {
   for (const e of [1, 0.5]) assert.ok(Math.abs(comesBack(e) - 5 * e) < 0.5 * e, `${comesBack(e)} m/s back at ${e}`);
 });
 
+each('a cylinder stands, bounces like a disc seen from above, and goes through a mesh', (engine) => {
+  // on the ground, on its end: where its half height puts it
+  let world = engine.world();
+  world.addPlane(0, 0, 1, 0, 0.6, 1);
+  let disc = world.addCylinder(2, 0.45, 0.05);
+  const state = filled(engine, [1, 2, 0.05, ...LEVEL, 0, 0, 0, 0, 0, 0]);
+  world.setBodyState(disc, state);
+  const standing = after(world, disc, state, 1200);
+  [1, 2, 0.05].forEach((x, i) => assert.ok(Math.abs(standing[i] - x) < 1e-6, `stands at ${standing.slice(0, 3)}`));
+  world.free();
+
+  // at a smooth wall's face at 45 degrees, in a plane: in at 5 m/s, out at 4, as far along as before
+  world = engine.world();
+  world.setGravity(0, 0, 0);
+  const wall = world.addStaticBox(filled(engine, [0, 0, 0, ...LEVEL]), 0.5, 4, 0.5, 0, 1);
+  world.setStaticRestitution(wall, 0.8);
+  disc = world.addCylinder(0.2, 0.45, 0.05);
+  state.values.set([-2, -1, 0, ...LEVEL, 5, 5, 0, 0, 0, 0]);
+  world.setBodyState(disc, state);
+  let far = -2;
+  for (let i = 0; i < 120; i++) far = Math.max(far, after(world, disc, state, 1)[BODY.position]);
+  assert.ok(Math.abs(far - -0.95) < 0.03, `its side meets the face at x ${far}`);
+  const away = Array.from(state.values).slice(BODY.velocity);
+  [-4, 5, 0, 0, 0, 0].forEach((v, i) => assert.ok(Math.abs(away[i] - v) < 1e-9, `leaves at ${away}`));
+  world.free();
+
+  // two of them head on, all given back: they swap velocities
+  world = engine.world();
+  world.setGravity(0, 0, 0);
+  const [a, b] = [-1, 1].map((side) => {
+    const body = world.addCylinder(0.2, 0.45, 0.05);
+    world.setBodyRestitution(body, 1);
+    state.values.set([side, 0, 0, ...LEVEL, side < 0 ? 3 : -2, 0, 0, 0, 0, 0]);
+    world.setBodyState(body, state);
+    return body;
+  });
+  assert.ok(Math.abs(after(world, a, state, 120)[BODY.velocity] + 2) < 1e-9);
+  world.bodyState(b, state);
+  assert.ok(Math.abs(state.values[BODY.velocity] - 3) < 1e-9);
+  world.free();
+
+  world = engine.world();
+  world.addMesh([-9, -9, 0, 9, -9, 0, 9, 9, 0, -9, 9, 0], [0, 1, 2, 0, 2, 3], 0.6, 0.1, 1);
+  disc = world.addCylinder(2, 0.45, 0.05);
+  state.values.set([0, 0, 1, ...LEVEL, 0, 0, 0, 0, 0, 0]);
+  world.setBodyState(disc, state);
+  assert.ok(after(world, disc, state, 480)[BODY.position + 2] < -5);
+  world.free();
+});
+
 each('setting what bodies and statics give back takes no memory', (engine) => {
   const world = engine.world();
   const ground = world.addPlane(0, 0, 1, 0, 0.6, 1);

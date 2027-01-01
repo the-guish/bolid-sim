@@ -2,7 +2,9 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use bolid_sim_lite::ffi::{bolid_body_set_restitution, bolid_static_set_restitution};
+use bolid_sim_lite::ffi::{
+    bolid_body_set_restitution, bolid_static_set_restitution, bolid_world_add_cylinder,
+};
 use bolid_sim_lite::mesh::TriMesh;
 use bolid_sim_lite::shape::Shape;
 use bolid_sim_lite::{Body, CarConfig, Inputs, Quat, StaticCollider, Vec3, World};
@@ -52,6 +54,25 @@ fn a_warm_world_steps_without_allocating() {
     );
     b.pos = Vec3::new(6.0, 0.0, 0.5);
     w.add_body(b);
+    // cylinders in contact with each other, the ground, a box and a ball:
+    // upright in a stack, and a heap of them fallen at all angles
+    let first = w.bodies.len();
+    for k in 0..12 {
+        let i = match k {
+            4 => w.add_body(Body::solid(Shape::Sphere { radius: 0.3 }, 20.0)),
+            8 => w.add_body(Body::solid(
+                Shape::Box {
+                    half: Vec3::new(0.4, 0.3, 0.2),
+                },
+                20.0,
+            )),
+            _ => unsafe { bolid_world_add_cylinder(&mut w, 20.0, 0.3, 0.1) as usize },
+        };
+        let tilt = if k < 4 { 0.0 } else { k as f64 };
+        let b = &mut w.bodies[i];
+        b.pos = Vec3::new(0.0, if k < 4 { -8.0 } else { -12.0 }, 0.1 + 0.2 * k as f64);
+        b.rot = Quat::from_roll_pitch_yaw(tilt, 0.7 * tilt, 0.0);
+    }
     let drive = |w: &mut World, steps: usize| {
         for k in 0..steps {
             let t = k as f64 / 240.0;
@@ -66,6 +87,8 @@ fn a_warm_world_steps_without_allocating() {
         }
     };
     drive(&mut w, 480);
+    assert!(w.contact_count() > 20, "{}", w.contact_count());
+    assert!(w.bodies[first + 3].pos.z > 0.65, "the stack stands");
     let before = ALLOCATIONS.load(Ordering::Relaxed);
     drive(&mut w, 480);
     assert_eq!(ALLOCATIONS.load(Ordering::Relaxed), before);

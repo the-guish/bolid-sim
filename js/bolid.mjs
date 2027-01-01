@@ -190,7 +190,7 @@ class World {
 
   // Triangles, solid from both sides, for a track: its ground, banking,
   // walls, ramps and bridges. Wheels ride them and boxes hit them; a ball
-  // goes through. vertices: x y z of each; triangles: three vertex indices
+  // or a cylinder goes through. vertices: x y z of each; triangles: three vertex indices
   // each. restitution: how much of a box's speed into it comes back.
   addMesh(vertices, triangles, friction, restitution, grip) {
     const x = this.x;
@@ -215,6 +215,13 @@ class World {
   // A solid ball that moves.
   addBall(mass, radius) {
     return this.x.bolid_world_add_body(this.ptr, mass, 0, 0, 0, radius);
+  }
+
+  // A solid cylinder that moves, along its own z axis: it stands on its end,
+  // like a can or a disc lying flat, until its state turns it. Like a ball,
+  // it goes through meshes.
+  addCylinder(mass, radius, halfHeight) {
+    return this.x.bolid_world_add_cylinder(this.ptr, mass, radius, halfHeight);
   }
 
   // Reads a body's state into a buffer of BODY_STATE values.

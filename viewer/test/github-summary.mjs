@@ -29,7 +29,7 @@ function known(rows, total, failed) {
   const lines = [
     failed ? `## 🔧 Known issues: ${open} of ${rows.size} cases still to solve` : '## ✅ Every known issue is solved',
     '',
-    failed ? 'These fail until the engines are fixed. **They were failing before this change**: look at "Nothing broke" for what it did.' : `All ${total} pass: make them normal tests.`,
+    failed ? 'These fail until the engines are fixed. **They were failing before this change**: look at "Engine checks" for what it did.' : `All ${total} pass: make them normal tests.`,
     '',
     '| Issue | Case | Should be | bolid-sim | bolid-sim-lite |',
     '|---|---|---|---|---|',
@@ -45,7 +45,7 @@ function known(rows, total, failed) {
 }
 
 function normal(rows, total, failed) {
-  const lines = [failed ? `## ❌ ${failed} of ${total} tests broke` : `## ✅ Nothing broke: all ${total} tests pass`, ''];
+  const lines = [failed ? `## ❌ Engine checks: ${failed} of ${total} failed` : `## ✅ Engine checks: all ${total} passed`, ''];
   if (failed) {
     lines.push('| Test | bolid-sim | bolid-sim-lite | both |', '|---|---|---|---|');
     for (const [name, results] of rows) {

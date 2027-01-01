@@ -85,7 +85,7 @@ test('the server gives the viewer and the engines, and nothing else', async () =
   const at = `http://127.0.0.1:${server.address().port}`;
   const status = async (path) => (await fetch(at + path)).status;
   try {
-    for (const path of ['/', '/viewer/src/main.mjs', '/js/bolid.mjs', '/target/wasm32-unknown-unknown/release/bolid_sim.wasm']) assert.equal(await status(path), 200, path);
+    for (const path of ['/', '/viewer/src/main.mjs', '/viewer/baselines/bolid-sim.json', '/js/bolid.mjs', '/target/wasm32-unknown-unknown/release/bolid_sim.wasm']) assert.equal(await status(path), 200, path);
     for (const path of ['/README.md', '/viewer/package.json', '/viewer/src/..%2fpackage.json', '/js/package.json']) assert.equal(await status(path), 404, path);
   } finally {
     server.close();

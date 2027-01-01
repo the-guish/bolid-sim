@@ -20,18 +20,22 @@ let trails;
 let playing = true;
 let owed = 0; // seconds the run is behind the clock
 
+// The engine chosen, and its baseline.
 async function engine() {
   const name = $('engine').value;
-  engines[name] ??= loadEngine(new URL(`../../target/wasm32-unknown-unknown/release/${BUILDS[name]}.wasm`, import.meta.url));
+  engines[name] ??= Promise.all([
+    loadEngine(new URL(`../../target/wasm32-unknown-unknown/release/${BUILDS[name]}.wasm`, import.meta.url)),
+    fetch(new URL(`../baselines/${name}.json`, import.meta.url)).then((r) => r.json()),
+  ]);
   return engines[name];
 }
 
 // Starts the scenario again, as the controls say.
 async function restart() {
-  const loaded = await engine();
+  const [loaded, baseline] = await engine();
   stage?.free();
   stage = new Stage(loaded, 1 / Number($('rate').value));
-  run = scenario.build(stage, options);
+  run = scenario.build(stage, options, baseline);
   trails = (run.trails ?? []).map((thing) => ({ thing, points: [[...thing.p]] }));
   owed = 0;
   show();
@@ -67,7 +71,8 @@ function play(on) {
   $('play').textContent = on ? 'Pause' : 'Play';
 }
 
-const over = () => stage.time >= scenario.seconds - stage.dt / 2;
+const seconds = () => run.seconds ?? scenario.seconds;
+const over = () => stage.time >= seconds() - stage.dt / 2;
 
 function step() {
   stage.step();
@@ -82,13 +87,13 @@ function show() {
   const { car } = run;
   const marks = { trails: trails.map((t) => t.points), lines: run.lines ?? [], grid: car ? 2 : 0, loads: run.loads ? car.wheels : [] };
   picture.draw(stage, marks, car ? { ...view, ...following(car) } : view);
-  const { what, expected, got, ok } = run.reading();
-  $('what').textContent = what;
+  const { what, expected, got, ok, against = 'published' } = run.reading();
+  $('what').textContent = `${what}, ${against}`;
   $('expected').textContent = expected;
   $('got').textContent = got;
   $('verdict').textContent = ok === null ? 'running…' : ok ? 'matches' : 'does not match';
   $('verdict').dataset.ok = ok;
-  $('time').textContent = `${stage.time.toFixed(2)} s of ${scenario.seconds} s`;
+  $('time').textContent = `${stage.time.toFixed(2)} s of ${seconds()} s`;
 }
 
 // Where to look from to keep a car in sight.

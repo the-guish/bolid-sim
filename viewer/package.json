@@ -12,6 +12,8 @@
     "build": "npm --prefix ../js run build",
     "prestart": "npm run build",
     "start": "node serve.mjs",
+    "prebaseline": "npm run build",
+    "baseline": "node baseline.mjs",
     "pretest": "npm run build",
     "test": "node --test --test-reporter=dot \"test/*.test.mjs\""
   }

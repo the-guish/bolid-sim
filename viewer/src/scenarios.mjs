@@ -6,9 +6,11 @@
 //   options            what can be changed: { key: { label, choices: [[value, label]], value } }
 //   view               how to look at it: yaw and pitch of the eye (degrees), the centre, the width shown (m)
 //   seconds            how long it runs
-//   build(stage, options)  puts it on a stage, and returns
+//   build(stage, options, baseline)  puts it on a stage, and returns
+//     seconds          how long it runs, if that depends on the options
 //     after()          called after every step, to measure (optional)
-//     reading()        { what, expected, got, ok }: ok is true, false, or null while it is too early to say
+//     reading()        { what, expected, got, ok }: ok is true, false, or null while it is too early to say;
+//                      against: where `expected` is from, if it is not published
 //     trails           things whose path is drawn (optional)
 //     lines            paths to compare with: arrays of points (optional)
 //     car              the car to follow, over a grid of 2 m (optional), and with it:
@@ -17,6 +19,7 @@
 //       loads          true to draw each wheel's load
 
 import { CARS } from './cars.mjs';
+import { manoeuvres } from './manoeuvres.mjs';
 import { add, between, cross, length, LEVEL, scale, turned } from './maths.mjs';
 
 const G = 9.81;
@@ -349,7 +352,7 @@ function freeBox(half, spin) {
   };
 }
 
-export const GROUPS = { Bodies: [logs, pi, tower, turntable, dome, cue, cannon, flip], Cars: CARS };
+export const GROUPS = { Bodies: [logs, pi, tower, turntable, dome, cue, cannon, flip], Cars: CARS, 'Regression test': [manoeuvres] };
 export const SCENARIOS = Object.values(GROUPS).flat();
 
 // What a scenario's options are until someone changes them.

@@ -65,6 +65,11 @@ viewer/README.md and each crate's README.
   Every problem in it names the published source of its answer, and what
   the engines get wrong is written in its README, not hidden by a loose
   limit.
+- **Car baselines** (`viewer/baselines/`) are each engine's own past driving,
+  committed as a regression test, not a dataset or a reference. Record them
+  again (`npm run baseline`) only when a change was meant to change how cars
+  drive, in the same commit, and say why. To do: take them from Chrono
+  (docs/chrono-checkpoints.md).
 - **Checks before committing:** `cd refgen && python -m pytest -q` in the
   `bolid-refgen` conda environment (refgen/environment.yml), so the Chrono
   tests run instead of being skipped; `cargo fmt --check`, `cargo clippy

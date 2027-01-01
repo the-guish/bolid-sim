@@ -77,13 +77,41 @@ Chrono's cars. Two things they get wrong at larger steps:
 - **A stopped car creeps at 60 steps a second**, at 6 cm/s in `stop` on the
   dry road with the brakes full on. At 120 it stands still.
 
+## The regression test for cars
+
+**Standard manoeuvres** drives each engine's default car through nine of
+them (full throttle, braking, a step of steering, a sine with dwell...) and
+holds it to checkpoints every half second, in `baselines/<engine>.json`. The
+page draws them as gates.
+
+The checkpoints are the engine's own, from when they were recorded. They say
+that cars still drive as they did, **not that this is right**;
+[docs/chrono-checkpoints.md](../docs/chrono-checkpoints.md) is the plan to
+take them from Chrono.
+
+The limits, at 240 steps a second: 1 % of the distance driven (at least
+0.1 m), 0.5° of heading, 0.2 m/s and 0.5°/s of turn. They notice 2 % less
+grip, 2 % more mass or 2 % weaker brakes; 5 % less cornering stiffness slips
+through.
+
+When a change to an engine is meant to change how cars drive:
+
+```bash
+cd viewer && npm run baseline
+```
+
+It says how far each manoeuvre moved. Commit the files with the change.
+
 ## The files
 
 - `src/scenarios.mjs`, `src/cars.mjs`: the problems. Each puts its bodies on a stage and
   measures them. No drawing, so the tests run them in Node.
+- `src/manoeuvres.mjs`, `baseline.mjs`, `baselines/`: the regression test for
+  cars, what records it, and what it is held to.
 - `src/stage.mjs`: a world, through `../js/bolid.mjs`, and what stands in it.
 - `src/draw.mjs`, `src/main.mjs`, `index.html`: the page.
-- `serve.mjs`: serves the page and the two `.wasm` files, nothing else.
+- `serve.mjs`: serves the page, the baselines and the two `.wasm` files,
+  nothing else.
 - `Dockerfile`, `compose.yaml`: the same in a container, for
   `../scripts/viewer.sh`.
 

@@ -72,12 +72,13 @@ export class Stage {
     return thing;
   }
 
-  // A car going forward at `speed` from p, its centre of mass, its clutch
-  // held open so that only the brakes and the tyres act on it. `config` is
-  // [name, index, value] entries; `wheels` says where its wheels are and how
-  // large, for the engine and for the picture. Its wheels'
-  // loads are in car.wheels after a step.
-  car(config, wheels, { p, speed, half, offset, cabin }) {
+  // A car going forward at `speed` from p, its centre of mass: in `gear` with
+  // the engine at `rpm`, or with its clutch held open if it is given no gear,
+  // so that only the brakes and the tyres act on it. `config` is [name,
+  // index, value] entries; `wheels` says where its wheels are and how large,
+  // for the engine and for the picture. Its wheels' loads are in car.wheels
+  // after a step.
+  car(config, wheels, { p, speed, half, offset, cabin, gear, rpm = 800 }) {
     const { world } = this;
     const entries = [
       ...config,
@@ -88,14 +89,14 @@ export class Stage {
     const index = world.addCar(entries, this.pose);
     const reset = this.engine.buffer(carResetLength(wheels.length));
     reset.values.set([...p, ...LEVEL, speed, 0, 0, 0, 0, 0]);
-    reset.values[CAR_RESET.gear] = 1;
-    reset.values[CAR_RESET.rpm] = 800;
+    reset.values[CAR_RESET.gear] = gear ?? 1;
+    reset.values[CAR_RESET.rpm] = rpm;
     wheels.forEach(({ radius }, i) => {
       reset.values[CAR_RESET.wheels + i] = speed / radius;
     });
     world.resetCar(index, reset);
     reset.free();
-    world.setDeclutched(index, true);
+    world.setDeclutched(index, gear === undefined);
     const part = (shape, at, colour) => Object.assign(this.picture(shape, add(p, at), { colour, layer: 1 }), { at });
     const car = {
       index, p: [...p], q: [...LEVEL], v: [speed, 0, 0], w: [0, 0, 0],
@@ -116,8 +117,8 @@ export class Stage {
     return car;
   }
 
-  drive(car, steering, braking) {
-    this.world.setInputs(car.index, steering, 0, braking);
+  drive(car, steering, braking, throttle = 0) {
+    this.world.setInputs(car.index, steering, throttle, braking);
   }
 
   put({ body, p, q, v, w }) {

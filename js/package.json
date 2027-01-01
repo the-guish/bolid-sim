@@ -1,0 +1,19 @@
+{
+  "name": "bolid-js",
+  "version": "0.0.1",
+  "private": true,
+  "description": "bolid-sim and bolid-sim-lite from JavaScript: their C interface as a world with methods, in one file",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./bolid.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "cargo build --release --target wasm32-unknown-unknown -p bolid-sim -p bolid-sim-lite --manifest-path ../Cargo.toml",
+    "pretest": "npm run build",
+    "test": "node --test --test-reporter=dot \"test/*.test.mjs\""
+  }
+}

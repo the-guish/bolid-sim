@@ -1,7 +1,9 @@
 use bolid_sim::car::CarState;
 use bolid_sim::ffi::{
     bolid_body_set_friction, bolid_body_set_restitution, bolid_static_set_restitution,
+    bolid_world_contact_count, bolid_world_contacts, CONTACT,
 };
+use bolid_sim::mesh::TriMesh;
 use bolid_sim::shape::{Pose, Shape};
 use bolid_sim::{Body, CarConfig, Features, Inputs, Quat, StaticCollider, Vec3, World};
 
@@ -510,4 +512,274 @@ fn a_glancing_hit_spins_two_balls_unless_one_is_given_no_friction() {
         spin < 1e-12 && (speed2 - 25.0).abs() < 1e-9,
         "{spin} {speed2}"
     );
+}
+
+/// The last step's contacts, as a host reads them.
+fn contacts(w: &World) -> Vec<[f64; CONTACT]> {
+    let n = unsafe { bolid_world_contact_count(w) };
+    let mut out = vec![0.0; CONTACT * n as usize];
+    assert_eq!(
+        unsafe { bolid_world_contacts(w, out.as_mut_ptr(), n) },
+        n,
+        "all are written"
+    );
+    (0..n as usize)
+        .map(|k| core::array::from_fn(|i| out[CONTACT * k + i]))
+        .collect()
+}
+
+/// Body, kind and the other's index.
+fn who(c: &[f64; CONTACT]) -> [f64; 3] {
+    [c[0], c[1], c[2]]
+}
+
+fn normal(c: &[f64; CONTACT]) -> Vec3 {
+    Vec3::new(c[6], c[7], c[8])
+}
+
+#[test]
+fn a_ball_at_a_plane_is_reported_before_it_is_pushed_and_as_it_bounces() {
+    let setup = |speed: f64| {
+        let mut w = weightless();
+        w.add_static(StaticCollider::new(cube(0.5), {
+            Pose::new(Vec3::new(0.0, 50.0, 0.0), Quat::IDENTITY)
+        }));
+        let mut wall = StaticCollider::new(
+            Shape::Plane {
+                normal: Vec3::new(-1.0, 0.0, 0.0),
+                offset: 0.0,
+            },
+            Pose::default(),
+        );
+        wall.restitution = 0.8;
+        let wall = w.add_static(wall) as f64;
+        let b = add_moving(&mut w, BALL, 2.0, -1.0, speed);
+        (w, b, wall)
+    };
+    // slowly: first a contact that has not touched and does not push
+    let (mut w, b, wall) = setup(0.5);
+    let mut seen = None;
+    for _ in 0..600 {
+        let gap = -w.bodies[b].pos.x - 0.3;
+        w.step(DT);
+        if gap > w.margin {
+            assert_eq!(w.contact_count(), 0, "gap {gap}");
+        } else {
+            let c = contacts(&w);
+            assert_eq!(c.len(), 1);
+            assert_eq!(who(&c[0]), [b as f64, 1.0, wall]);
+            assert!((c[0][9] + gap).abs() < 1e-12, "depth {} gap {gap}", c[0][9]);
+            seen = Some(c[0]);
+            break;
+        }
+    }
+    let c = seen.expect("the ball arrives");
+    println!("near: depth {} impulse {}", c[9], c[10]);
+    assert!(c[9] < 0.0 && c[10] == 0.0);
+    // fast: the first contact is the bounce
+    let (mut w, b, wall) = setup(5.0);
+    for _ in 0..240 {
+        let before = w.bodies[b].vel.x;
+        w.step(DT);
+        if w.contact_count() == 0 {
+            assert_eq!(w.bodies[b].vel.x, before);
+            continue;
+        }
+        let c = contacts(&w);
+        assert_eq!(c.len(), 1);
+        assert_eq!(who(&c[0]), [b as f64, 1.0, wall]);
+        assert_eq!(normal(&c[0]), Vec3::new(-1.0, 0.0, 0.0));
+        assert!((c[0][3]).abs() < 0.02, "point x {}", c[0][3]);
+        let expected = 2.0 * (before - w.bodies[b].vel.x);
+        println!(
+            "bounce: depth {} impulse {} expected {expected}",
+            c[0][9], c[0][10]
+        );
+        assert!((c[0][10] - expected).abs() < 1e-9);
+        assert!((c[0][10] - 2.0 * 5.0 * 1.8).abs() < 1e-9);
+        return;
+    }
+    panic!("the ball never arrived");
+}
+
+/// Steps until something is met; returns that step's contacts and how much
+/// the body's velocity changed in it.
+fn first_meeting(w: &mut World, body: usize) -> (Vec<[f64; CONTACT]>, Vec3) {
+    for _ in 0..480 {
+        let before = w.bodies[body].vel;
+        w.step(DT);
+        if w.contact_count() > 0 {
+            return (contacts(w), w.bodies[body].vel - before);
+        }
+    }
+    panic!("nothing met");
+}
+
+#[test]
+fn a_static_box_and_a_mesh_are_told_apart_by_kind_and_index() {
+    let square = |x: f64| {
+        TriMesh::new(
+            vec![
+                Vec3::new(x, -2.0, -2.0),
+                Vec3::new(x, 2.0, -2.0),
+                Vec3::new(x, 2.0, 2.0),
+                Vec3::new(x, -2.0, 2.0),
+            ],
+            &[[0, 1, 2], [0, 2, 3]],
+        )
+    };
+    let mut w = weightless();
+    w.add_static(StaticCollider::new(
+        Shape::Plane {
+            normal: Vec3::Z,
+            offset: -50.0,
+        },
+        Pose::default(),
+    ));
+    let wall = w.add_static(StaticCollider::new(cube(0.5), Pose::default()));
+    let b = add_moving(&mut w, BALL, 1.0, -2.0, 5.0);
+    let (c, dv) = first_meeting(&mut w, b);
+    assert_eq!((wall, c.len()), (1, 1));
+    assert_eq!(who(&c[0]), [b as f64, 1.0, 1.0]);
+    assert!((normal(&c[0]) - Vec3::new(-1.0, 0.0, 0.0)).length() < 1e-12);
+    println!("static box: impulse {} expected {}", c[0][10], -dv.x);
+    assert!((c[0][10] + dv.x).abs() < 1e-9);
+
+    let mut w = weightless();
+    w.add_mesh(square(100.0));
+    let mesh = w.add_mesh(square(0.0));
+    let b = add_moving(&mut w, cube(0.2), 3.0, -2.0, 5.0);
+    // (off the triangles' shared edge, where a corner counts once for each)
+    w.bodies[b].pos.y = 0.3;
+    let (c, dv) = first_meeting(&mut w, b);
+    assert_eq!((mesh, c.len()), (1, 4));
+    for p in &c {
+        assert_eq!(who(p), [b as f64, 2.0, 1.0]);
+        assert!((normal(p) - Vec3::new(-1.0, 0.0, 0.0)).length() < 1e-12);
+    }
+    let sum: f64 = c.iter().map(|p| p[10]).sum();
+    println!("mesh: impulses {sum} expected {}", -3.0 * dv.x);
+    assert!((sum + 3.0 * dv.x).abs() < 1e-9);
+}
+
+#[test]
+fn two_bodies_are_both_named_with_the_impulse_each_took() {
+    let mut w = weightless();
+    let a = add_moving(&mut w, BALL, 2.0, -1.0, 3.0);
+    let b = add_moving(&mut w, BALL, 3.0, 1.0, -5.0);
+    let va = w.bodies[a].vel.x;
+    let (c, dvb) = first_meeting(&mut w, b);
+    assert_eq!(c.len(), 1);
+    // the body is the one added later, the other the earlier one
+    assert_eq!(who(&c[0]), [b as f64, 0.0, a as f64]);
+    assert_eq!(normal(&c[0]), Vec3::new(1.0, 0.0, 0.0));
+    let (to_b, from_a) = (3.0 * dvb.x, 2.0 * (va - w.bodies[a].vel.x));
+    println!(
+        "two bodies: impulse {} gained {to_b} lost {from_a}",
+        c[0][10]
+    );
+    assert!((c[0][10] - to_b).abs() < 1e-9 && (c[0][10] - from_a).abs() < 1e-9);
+}
+
+/// A 10 kg box at rest on the ground.
+fn resting_box() -> World {
+    let mut w = World::new();
+    w.add_static(StaticCollider::ground());
+    let mut b = Body::solid(cube(0.5), 10.0);
+    b.pos.z = 0.5;
+    w.add_body(b);
+    for _ in 0..480 {
+        w.step(DT);
+    }
+    w
+}
+
+#[test]
+fn a_resting_box_is_held_up_by_impulses_that_add_up_to_its_weight() {
+    let w = resting_box();
+    let c = contacts(&w);
+    assert_eq!((c.len(), w.contact_count()), (4, 4));
+    let sum: f64 = c.iter().map(|p| p[10]).sum();
+    let expected = 10.0 * G * DT;
+    println!("resting: impulses {sum} expected {expected}");
+    assert!((sum - expected).abs() < 1e-3 * expected);
+}
+
+#[test]
+fn no_more_contacts_are_written_than_asked_for_and_only_the_last_steps() {
+    let mut w = resting_box();
+    let all = contacts(&w);
+    let mut out = [-7.0; 4 * CONTACT];
+    assert_eq!(unsafe { bolid_world_contacts(&w, out.as_mut_ptr(), 2) }, 2);
+    assert_eq!(out[..CONTACT], all[0]);
+    assert_eq!(out[CONTACT..2 * CONTACT], all[1]);
+    assert!(out[2 * CONTACT..].iter().all(|&v| v == -7.0));
+    out = [-7.0; 4 * CONTACT];
+    assert_eq!(unsafe { bolid_world_contacts(&w, out.as_mut_ptr(), 0) }, 0);
+    assert!(out.iter().all(|&v| v == -7.0));
+    w.bodies[0].pos.z = 10.0;
+    w.step(DT);
+    assert_eq!(unsafe { bolid_world_contact_count(&w) }, 0);
+    assert_eq!(unsafe { bolid_world_contacts(&w, out.as_mut_ptr(), 4) }, 0);
+    assert!(out.iter().all(|&v| v == -7.0));
+}
+
+#[test]
+fn a_cylinder_on_a_static_box_is_reported_like_the_others() {
+    let mut w = World::new();
+    w.add_static(StaticCollider::ground());
+    let table = w.add_static(StaticCollider::new(
+        cube(0.5),
+        Pose::new(Vec3::new(0.0, 0.0, 0.5), Quat::IDENTITY),
+    ));
+    let mut b = Body::solid(
+        Shape::Cylinder {
+            radius: 0.3,
+            half_height: 0.1,
+        },
+        4.0,
+    );
+    b.pos.z = 1.1;
+    let b = w.add_body(b);
+    for _ in 0..480 {
+        w.step(DT);
+    }
+    let c = contacts(&w);
+    assert!(c.len() >= 3, "{}", c.len());
+    for p in &c {
+        assert_eq!(who(p), [b as f64, 1.0, table as f64]);
+        assert!((normal(p) - Vec3::Z).length() < 1e-6);
+    }
+    let sum: f64 = c.iter().map(|p| p[10]).sum();
+    let expected = 4.0 * G * DT;
+    println!(
+        "cylinder: {} points, impulses {sum} expected {expected}",
+        c.len()
+    );
+    assert!((sum - expected).abs() < 1e-3 * expected);
+}
+
+#[test]
+fn the_same_run_gives_the_same_bytes_of_contacts() {
+    let go = || {
+        let mut w = World::new();
+        w.add_static(StaticCollider::ground());
+        for k in 0..6 {
+            let shape = [cube(0.3), BALL][k % 2];
+            let mut b = Body::solid(shape, 2.0);
+            b.pos = Vec3::new(0.1 * k as f64, 0.0, 0.4 + 0.7 * k as f64);
+            w.add_body(b);
+        }
+        let mut out = Vec::new();
+        for _ in 0..600 {
+            w.step(DT);
+            for c in contacts(&w) {
+                out.extend(c.map(f64::to_bits));
+            }
+        }
+        out
+    };
+    let first = go();
+    assert!(!first.is_empty());
+    assert_eq!(first, go());
 }

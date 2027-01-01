@@ -38,6 +38,21 @@ export const WHEEL = Object.freeze({
   forceForward: 5, forceLeft: 6, slipForward: 7, slipLeft: 8, point: 9,
 });
 
+export const CONTACT = 11; // in one contact point of the last step
+
+// A contact's values, counted from its first: the body, the kind of the
+// other thing (CONTACT_KIND), the other thing's index, the point (3), the
+// normal from the other thing to the body (3), the depth (m; negative: not
+// yet touching) and the impulse along the normal that the step applied (N s;
+// 0: they did not push).
+export const CONTACT_AT = Object.freeze({
+  body: 0, kind: 1, other: 2, point: 3, normal: 6, depth: 9, impulse: 10,
+});
+
+// What the other thing of a contact is: a body, a static (a plane or a
+// static box) or a mesh.
+export const CONTACT_KIND = Object.freeze({ body: 0, static: 1, mesh: 2 });
+
 // How many values a car's reset and its sample take.
 export const carResetLength = (wheels) => CAR_RESET.wheels + wheels;
 export const carSampleLength = (wheels) => CAR_SAMPLE.wheels + WHEEL_SAMPLE * wheels;
@@ -163,6 +178,22 @@ class World {
   // m/s²; (0, 0, -9.81) in a new world.
   setGravity(x, y, z) {
     this.x.bolid_world_set_gravity(this.ptr, x, y, z);
+  }
+
+  // ---------- what met what ----------
+  // The contact points of the last step, CONTACT values each, as CONTACT_AT.
+  // Of two bodies, "body" is the one added later. Points and depths are from
+  // where things were before the step moved them.
+
+  contactCount() {
+    return this.x.bolid_world_contact_count(this.ptr);
+  }
+
+  // Writes as many as the buffer holds whole, in the order the step found
+  // them, and returns how many. A buffer shorter than one is refused.
+  contacts(buffer) {
+    const ptr = at(buffer, CONTACT, 'a contact');
+    return this.x.bolid_world_contacts(this.ptr, ptr, Math.floor(buffer.length / CONTACT));
   }
 
   // ---------- what never moves ----------

@@ -55,6 +55,7 @@ What a buffer holds, by position (the names are exported):
 | a body's state | `BODY_STATE`, 13 | `BODY`: a pose, velocity (3), angular velocity (3), world frame |
 | a car's reset | `carResetLength(wheels)` | `CAR_RESET`: a body state, gear, engine rpm, then each wheel's spin speed |
 | a car's sample | `carSampleLength(wheels)` | `CAR_SAMPLE`: a body state, engine rpm, gear, then `WHEEL_SAMPLE` (12) values per wheel |
+| contacts | `CONTACT` (11) each | `CONTACT_AT`: the body, the kind of the other thing, its index, the point (3), the normal (3), the depth, the impulse |
 
 A wheel's values in a sample (`WHEEL`): spin speed, steering angle, normal
 load, suspension travel, in contact (0 or 1), the tyre's force forward and
@@ -66,6 +67,7 @@ point (3). A buffer shorter than a call needs is refused.
 | | Methods |
 |---|---|
 | The world | `step(dt)`, `setGravity(x, y, z)`, `free()` |
+| What met what | `contactCount()`, `contacts(buffer)` |
 | What never moves | `addPlane(nx, ny, nz, offset, friction, grip)`, `addStaticBox(pose, hx, hy, hz, friction, grip)`, `addMesh(vertices, triangles, friction, restitution, grip)`, `setStaticRestitution(index, restitution)` |
 | Bodies | `addBox(mass, hx, hy, hz)`, `addBall(mass, radius)`, `addCylinder(mass, radius, halfHeight)`, `bodyState(body, buffer)`, `setBodyState(body, buffer)`, `addForce(body, fx, fy, fz, px, py, pz)`, `setBodyEnabled(body, enabled)`, `setBodyRestitution(body, restitution)`, `setBodyFriction(body, friction)` |
 | Cars | `addCar(entries, pose)`, `carBody(car)`, `wheelCount(car)`, `setInputs(car, steering, throttle, braking)`, `setGear(car, gear, automatic)`, `setDeclutched(car, open)`, `resetCar(car, buffer)`, `sampleCar(car, buffer)`, `setWheelGrip(car, wheel, grip)`, `setWheelBrake(car, wheel, share)` |
@@ -84,6 +86,29 @@ index is refused.
 Wheels ride a mesh and boxes hit it; a ball or a cylinder goes through it. A
 cylinder's axis is its own z, so until turned it stands on its end, like a
 can or a disc lying flat.
+
+`contacts(buffer)` reads what met what in the last step, one record per
+contact point (two things can have several): it writes as many as the buffer
+holds whole, in the order the step found them, returns how many, and
+`contactCount()` says how many there were. The other thing's kind is in
+`CONTACT_KIND`: a body, a static (the index `addPlane` or `addStaticBox`
+returned) or a mesh (`addMesh`'s). Of two bodies, "body" is the one added
+later. The normal points from the other thing to the body. A point is found
+up to 2 cm before the shapes touch (a negative depth); its impulse is 0 when
+they did not push each other, and can be above 0 before they touch, as the
+step stops or bounces what would otherwise pass. Points and depths are from
+where things were before the step moved them. A car's wheels are rays, not
+contacts; its body's box is reported like any other.
+
+```js
+const contacts = engine.buffer(64 * CONTACT); // made once
+world.step(1 / 240);
+const n = world.contacts(contacts);
+const c = contacts.values;
+for (let at = 0; at < n * CONTACT; at += CONTACT) {
+  if (c[at + CONTACT_AT.impulse] > 0) console.log(c[at + CONTACT_AT.body], c[at + CONTACT_AT.kind], c[at + CONTACT_AT.other]);
+}
+```
 
 A world needs no cars. With gravity off and forces of the host's own it is
 a plain world of bodies:

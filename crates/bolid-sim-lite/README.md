@@ -2,7 +2,7 @@
 
 A small, deterministic car physics engine for games, in Rust with no
 dependencies, built for WebAssembly. It is held to 15,000 lines (counted
-after `cargo fmt`, tests included) and is about 7,100 now; see [Size](#size).
+after `cargo fmt`, tests included) and is about 7,500 now; see [Size](#size).
 
 ```bash
 cargo test -p bolid-sim-lite
@@ -92,7 +92,9 @@ uses the C interface in `src/ffi.rs`: `bolid_world_new`, `bolid_world_add_plane`
 (values by name, such as `wheel.spring_rate` or `tyre.mu_y`, with an index
 for the wheel, gear or curve point; see `src/config.rs`),
 `bolid_world_add_car`, `bolid_car_set_inputs`, `bolid_world_step`,
-`bolid_car_sample`. A game adds its own forces with `bolid_body_add_force`
+`bolid_car_sample`. What met what in the last step is read with
+`bolid_world_contact_count` and `bolid_world_contacts` (11 values per contact
+point: both things, the point, the normal, the depth and the impulse). A game adds its own forces with `bolid_body_add_force`
 (for the next step), sets each wheel's surface grip with
 `bolid_car_set_wheel_grip`, eases each wheel's brake with
 `bolid_car_set_wheel_brake` (an anti-lock system), holds the clutch open

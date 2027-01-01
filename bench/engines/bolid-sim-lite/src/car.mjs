@@ -36,6 +36,12 @@ class LiteCar {
     this.world.resetCar(this.car, this.state);
   }
 
+  /** The driver's gear and clutch, in place of the automatic gearbox. */
+  gear(gear, open) {
+    this.world.setGear(this.car, gear, false);
+    this.world.setDeclutched(this.car, open);
+  }
+
   step(steering, throttle, braking) {
     this.world.setInputs(this.car, steering, throttle, braking);
     this.world.step(this.dt);

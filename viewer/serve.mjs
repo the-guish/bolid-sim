@@ -1,5 +1,5 @@
 // Serves the viewer to this computer's browser: its page, the baselines,
-// js/bolid.mjs and the two engines' .wasm files, and nothing else of the
+// the track car, js/bolid.mjs and the two engines' .wasm files, and nothing else of the
 // repository.
 
 import { readFile } from 'node:fs/promises';
@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 
 const ROOT = new URL('../', import.meta.url);
-const SERVED = /^\/(viewer\/(index\.html|src\/\w+\.mjs|baselines\/bolid-sim(-lite)?\.json)|js\/bolid\.mjs|target\/wasm32-unknown-unknown\/release\/bolid_sim(_lite)?\.wasm)$/;
+const SERVED = /^\/(viewer\/(index\.html|src\/[\w-]+\.mjs|cars\/track-car\.json|baselines\/(track-car\/)?bolid-sim(-lite)?\.json)|js\/bolid\.mjs|target\/wasm32-unknown-unknown\/release\/bolid_sim(_lite)?\.wasm)$/;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.json': 'application/json' };
 
 export const server = createServer(async (request, response) => {

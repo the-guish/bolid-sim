@@ -18,7 +18,7 @@ export const PROTOCOL = JSON.parse(readFileSync(new URL('./protocol.json', impor
 /**
  * Train / validation split: in every scenario with two or more runs, the
  * middle run (by run id) is held out. Scenarios of stages that are not fitted
- * are held out whole.
+ * are held out whole. A dataset can say itself what is held out (meta.split).
  */
 export function splitRuns(runs, protocol = PROTOCOL) {
   const split = {};
@@ -26,6 +26,7 @@ export function splitRuns(runs, protocol = PROTOCOL) {
     for (const scenario of Object.keys(stage.scenarios)) {
       const rs = runs.filter((r) => r.meta.scenario === scenario).sort((a, b) => (a.meta.run_id < b.meta.run_id ? -1 : 1));
       rs.forEach((r, i) => {
+        if (r.meta.split) { split[r.meta.run_id] = r.meta.split; return; }
         const held = stage.fit === false || (rs.length >= 2 && i === Math.floor(rs.length / 2));
         split[r.meta.run_id] = held ? 'validation' : 'train';
       });
@@ -64,19 +65,19 @@ export function planWindows(runs, protocol = PROTOCOL) {
 const stageLoss = (windows) => (res) => aggregate(res.map((r) => ({ ...r, scenario: windows[r.index].scenario }))).loss;
 
 export async function fitVehicle({
-  engineName, datasetDir, vehicle, jobs = 4, budget = 2000, seed = 1, protocol = PROTOCOL, log = () => {},
+  engineName, datasetDir, vehicle, description, jobs = 4, budget = 2000, seed = 1, protocol = PROTOCOL, log = () => {},
 }) {
   const t0 = Date.now();
   const engine = await loadEngine(engineName);
   const infos = usableRuns(listRuns(datasetDir)[vehicle] ?? []);
   if (!infos.length) throw new Error(`no clean runs for ${vehicle} in ${datasetDir}`);
   const runs = infos.map(loadRun);
-  const desc = describeVehicle(runs);
+  const desc = description ?? describeVehicle(runs);
   const windows = planWindows(runs, protocol);
   const byId = Object.fromEntries(runs.map((r) => [r.meta.run_id, r]));
   const scales = windowScales(windows, desc,
     (w, c, t) => refValue(byId[w.runId], desc, c, t), (w, t) => interp(byId[w.runId].state, 'speed', t));
-  const space = engine.parameterSpace(desc);
+  const space = [...(desc.unknowns ?? []), ...engine.parameterSpace(desc)];
   const stepHz = protocol.step_hz;
   const compareEvery = protocol.compare_every;
   for (const r of runs) { r.state = null; r.inputs = null; } // the workers load their own copies

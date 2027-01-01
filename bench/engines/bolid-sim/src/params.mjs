@@ -18,6 +18,7 @@ export function parameterSpace(desc) {
   const c2 = Number.isFinite(desc.resistance.quadratic) ? Math.max(desc.resistance.quadratic, 0) : 0;
   const c0 = Number.isFinite(desc.resistance.rolling) ? Math.max(desc.resistance.rolling, 0) : 0.015;
   const dragMax = Math.max(4 * c2, 2 * 0.4 * (desc.mass / 1500) ** (2 / 3));
+  const AUTO = desc.manual ? [] : [L]; // the gearbox's own shifts, unless the driver shifts
   return [
     // Suspension
     p('spring_hz_f', small ? 3 : 1.4, 0.5, small ? 12 : 5, [L, S, T], { log: true }),
@@ -62,9 +63,9 @@ export function parameterSpace(desc) {
     p('stall_rpm', 0.35, 0.12, 0.8, [L]),
     p('stall_torque_ratio', 1.8, 1, 3, [L], { f: 'converter' }),
     p('lockup_ratio', 0.85, 0.5, 1.2, [L], { f: 'converter' }),
-    p('shift_up_scale', 1, 0.7, 1.3, [L]),
-    p('shift_down_scale', 1, 0.5, 1.5, [L]),
-    p('shift_time', 0.2, 0, 1, [L]),
+    p('shift_up_scale', 1, 0.7, 1.3, AUTO),
+    p('shift_down_scale', 1, 0.5, 1.5, AUTO),
+    p('shift_time', desc.manual ? 0 : 0.2, 0, 1, AUTO),
     p('axle_coupling', 0.1, 0.1, 3000, [L, S], { log: true, f: 'couplings' }),
     p('centre_coupling', 0.1, 0.1, 30000, [L, S], { log: true, f: 'couplings' }),
     p('drag', c2, 0, dragMax, [L]),

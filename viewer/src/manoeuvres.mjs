@@ -18,7 +18,7 @@ const EVERY = 0.5; // seconds between checkpoints
 // distance driven by then, and at least so much.
 export const LIMITS = { position_share: 0.01, position_least: 0.1, heading: 0.5, speed: 0.2, turn: 0.5 };
 
-const ramp = (t, from, over) => Math.min(1, Math.max(0, (t - from) / over));
+export const ramp = (t, from, over) => Math.min(1, Math.max(0, (t - from) / over));
 
 // Steering in [-1, 1], throttle and braking in [0, 1], at a time.
 export const MANOEUVRES = {
@@ -58,14 +58,19 @@ function defaultCar(stage, speed, changes) {
   });
 }
 
-// Drives a manoeuvre on a stage: after() goes after every step, and `seen`
-// gets a checkpoint [t, x, y, heading, speed, turn] (m, degrees, m/s,
-// degrees a second) every half second.
-export function drive(stage, name, { changes = [], seen = () => {} } = {}) {
+// Drives a manoeuvre on a stage.
+export function drive(stage, name, { changes = [], seen } = {}) {
   const { speed, seconds, steering = none, throttle = none, braking = none } = MANOEUVRES[name];
   stage.plane([0, 0, 1], 0);
   const car = defaultCar(stage, speed, changes);
   const input = () => stage.drive(car, steering(stage.time), braking(stage.time), throttle(stage.time));
+  return watch(stage, car, { seconds, input, seen });
+}
+
+// Gives a car its input() before every step (after() goes after each), and
+// `seen` a checkpoint [t, x, y, heading, speed, turn] (m, degrees, m/s,
+// degrees a second) every half second.
+export function watch(stage, car, { seconds, input, seen = () => {} }) {
   const steps = Math.round(EVERY / stage.dt);
   let heading = 0;
   input();
@@ -116,33 +121,35 @@ export const manoeuvres = {
   view: { yaw: -115, pitch: 32, centre: [0, 0, 0.5], width: 22 },
   seconds: 12,
   build(stage, { name }, baseline) {
-    const want = baseline.manoeuvres[name];
-    const driven = distances(want);
-    let passed = 0;
-    let worst = 0;
-    let out = null;
-    const run = drive(stage, name, {
-      seen(got) {
-        const i = passed++;
-        const far = strayed(got, want[i], driven[i], baseline.limits);
-        worst = Math.max(worst, far);
-        if (far > 1) out ??= got[0];
-      },
-    });
-    return {
-      ...run,
-      trails: [run.car],
-      lines: want.map(([, x, y, heading], i) => gate(x, y, heading / DEGREES, 1 + Math.max(baseline.limits.position_least, baseline.limits.position_share * driven[i]))),
-      reading: () => ({
-        what: 'Checkpoints',
-        against: 'baseline',
-        expected: `inside all ${want.length}`,
-        got: out === null ? `inside ${passed}, at most ${Math.round(100 * worst)} % of a limit off` : `outside at ${out.toFixed(1)} s`,
-        ok: out === null ? (passed < want.length ? null : true) : false,
-      }),
-    };
+    return gated((seen) => drive(stage, name, { seen }), baseline.manoeuvres[name], baseline.limits);
   },
 };
+
+// A run held to its checkpoints, drawn as gates, for the page.
+export function gated(start, want, limits) {
+  const driven = distances(want);
+  let passed = 0;
+  let worst = 0;
+  let out = null;
+  const run = start((got) => {
+    const i = passed++;
+    const far = strayed(got, want[i], driven[i], limits);
+    worst = Math.max(worst, far);
+    if (far > 1) out ??= got[0];
+  });
+  return {
+    ...run,
+    trails: [run.car],
+    lines: want.map(([, x, y, heading], i) => gate(x, y, heading / DEGREES, 1 + Math.max(limits.position_least, limits.position_share * driven[i]))),
+    reading: () => ({
+      what: 'Checkpoints',
+      against: 'baseline',
+      expected: `inside all ${want.length}`,
+      got: out === null ? `inside ${passed}, at most ${Math.round(100 * worst)} % of a limit off` : `outside at ${out.toFixed(1)} s`,
+      ok: out === null ? (passed < want.length ? null : true) : false,
+    }),
+  };
+}
 
 // Two posts and the line between them, across the way the car goes.
 function gate(x, y, heading, half) {

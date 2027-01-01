@@ -1,0 +1,273 @@
+{
+  "how": "Written by `npm run track -- specs` in bench/ (bench/track/README.md). Do not edit by hand.",
+  "fitted_on": [
+    "day2-session1"
+  ],
+  "held_out": [
+    "day2-session2"
+  ],
+  "units": "SI, angles in radians; nrmse 1 is as good as supposing that nothing changes for 3 s",
+  "measured": {
+    "what": "A mid-engined racing car of the 1960s, as measured for the recordings it was driven in",
+    "source": {
+      "title": "2014 Targa Sixty-Six",
+      "authors": "John C. Kegelman, Lene K. Harbott and J. Christian Gerdes",
+      "published": "Stanford Digital Repository, 2016",
+      "url": "https://purl.stanford.edu/hd122pw0365",
+      "licence": "Open Data Commons Attribution License v1.0 (https://opendatacommons.org/licenses/by/1-0/)",
+      "changes": "the vehicle parameter file's values, in SI units; its tables of suspension and steering kept as ratios"
+    },
+    "mass": 982,
+    "wheel_mass_on_scales": {
+      "fl": 219,
+      "fr": 219,
+      "rl": 257,
+      "rr": 287
+    },
+    "front_axle_to_centre_of_mass": 1.33,
+    "centre_of_mass_to_rear_axle": 1.07,
+    "track": {
+      "front": 1.35,
+      "rear": 1.35
+    },
+    "rolling_circumference": {
+      "front": 1.99,
+      "rear": 2.13
+    },
+    "gear_ratios": [2.21, 1.67, 1.25, 1, 0.82],
+    "final_drive": 5.12,
+    "wheel_travel_per_sensor_travel": {
+      "front": 3,
+      "rear": 4
+    },
+    "road_wheel_degrees_per_steering_wheel_degree": 0.075
+  },
+  "engines": {
+    "bolid-sim": {
+      "version": "0.0.1",
+      "guesses_fitted": {
+        "car_height": 0.3737,
+        "car_turning_inertia": 0.92817,
+        "car_torque_low": 1.241,
+        "car_torque_high": 1.0341,
+        "car_throttle_knee": 0.28262
+      },
+      "held_out": {
+        "longitudinal": {
+          "nrmse": 0.21725,
+          "rms_error": {
+            "vx": 0.4,
+            "ax": 0.773,
+            "pitch": 0.00267
+          }
+        },
+        "steady": {
+          "nrmse": 0.20502,
+          "rms_error": {
+            "yaw_rate": 0.0331,
+            "ay": 0.937,
+            "sideslip": 0.00764,
+            "roll": 0.00438,
+            "vx": 0.508
+          }
+        },
+        "transient": {
+          "nrmse": 0.16743,
+          "rms_error": {
+            "yaw_rate": 0.033,
+            "ay": 0.883,
+            "sideslip": 0.00638,
+            "roll": 0.00356,
+            "pitch": 0.00362,
+            "vx": 0.549
+          }
+        }
+      },
+      "config": {
+        "wheels": 4,
+        "mass": 982,
+        "inertia": [198.86, 0, 0, 0, 1232.2, 0, 0, 0, 1297.1],
+        "drag": 0.45074,
+        "low_speed": 1,
+        "feature.wheel_spin": 1,
+        "feature.tyre_curve": 1,
+        "feature.load_sensitivity": 1,
+        "feature.combined_slip": 1,
+        "feature.anti_roll": 1,
+        "feature.link_geometry": 0,
+        "feature.converter": 0,
+        "feature.couplings": 0,
+        "feature.relaxation": 0,
+        "feature.steer_compliance": 0,
+        "feature.camber": 0,
+        "wheel.x": [1.33, 1.33, -1.07, -1.07],
+        "wheel.y": [0.69562, -0.65438, 0.69562, -0.65438],
+        "wheel.z": [-0.056983, -0.056983, -0.034701, -0.034701],
+        "wheel.radius": [0.31672, 0.31672, 0.339, 0.339],
+        "wheel.inertia": [0.56761, 0.56761, 0.65029, 0.65029],
+        "wheel.axle": [0, 0, 1, 1],
+        "wheel.toe": [0, 0, 0, 0],
+        "wheel.steer_gain": [0.50665, 0.50665, 0, 0],
+        "wheel.static_load": [2148.4, 2148.4, 2521.2, 2815.5],
+        "wheel.spring_rate": [12801, 12801, 14090, 15735],
+        "wheel.bump_travel": [0.11085, 0.11085, 0.11865, 0.11865],
+        "wheel.droop_travel": [0.12669, 0.12669, 0.1356, 0.1356],
+        "wheel.damping_bump": [3528.9, 3528.9, 4363.7, 4873],
+        "wheel.damping_rebound": [3994.9, 3994.9, 4939.9, 5516.5],
+        "wheel.max_brake_torque": [1193.8, 1193.8, 495.24, 553.05],
+        "wheel.roll_centre": [0, 0, 0, 0],
+        "wheel.anti_pitch": [0, 0, 0, 0],
+        "tyre.nominal_load": [2148.4, 2148.4, 2521.2, 2815.5],
+        "tyre.mu_x": [1.1168, 1.1168, 1.1168, 1.1168],
+        "tyre.mu_y": [1.3353, 1.3353, 1.4205, 1.4205],
+        "tyre.stiffness_x": [20.919, 20.919, 20.919, 20.919],
+        "tyre.stiffness_y": [12.604, 12.604, 23.901, 23.901],
+        "tyre.slip_peak_x": [0.088772, 0.088772, 0.088772, 0.088772],
+        "tyre.slip_peak_y": [0.19077, 0.19077, 0.19077, 0.19077],
+        "tyre.slide_x": [0.53056, 0.53056, 0.53056, 0.53056],
+        "tyre.slide_y": [0.90334, 0.90334, 0.90334, 0.90334],
+        "tyre.slide_slip_factor": [4, 4, 4, 4],
+        "tyre.load_sensitivity": [0.14669, 0.14669, 0.14669, 0.14669],
+        "tyre.stiffness_load_sensitivity": [0.27078, 0.27078, 0.27078, 0.27078],
+        "tyre.rolling_resistance": [0.0039596, 0.0039596, 0.0039596, 0.0039596],
+        "wheel.relaxation_x": [0.0063344, 0.0063344, 0.00678, 0.00678],
+        "wheel.relaxation_y": [0.015836, 0.015836, 0.01695, 0.01695],
+        "wheel.bump_steer": [0, 0, 0, 0],
+        "wheel.compliance_steer": [0, 0, 0, 0],
+        "wheel.static_camber": [0, 0, 0, 0],
+        "wheel.camber_recovery": [0.5, 0.5, 0.5, 0.5],
+        "wheel.camber_stiffness": [0, 0, 0, 0],
+        "drive_share": [0, 0, 0.5, 0.5],
+        "anti_roll": [18347, 9642.1],
+        "axle_coupling": 0.1,
+        "centre_coupling": 0,
+        "chassis_half": [1.5167, 0.675, 0.12946],
+        "chassis_offset": [0, 0, 0.09476],
+        "engine.torque_points": 5,
+        "engine.torque_rpm": [1000, 3000, 5500, 7000, 7700],
+        "engine.torque_nm": [186.15, 310.25, 295, 299.89, 268.87],
+        "engine.torque_scale": 0.93275,
+        "engine.idle_rpm": 1000,
+        "engine.max_rpm": 7700,
+        "engine.inertia": 0.42672,
+        "engine.friction": 75.979,
+        "engine.friction_max_rpm": 38.852,
+        "trans.gears": 5,
+        "trans.ratio": [11.315, 8.5504, 6.4, 5.12, 4.1984],
+        "trans.reverse_ratio": 11.315,
+        "trans.shift_up_rpm": 7200,
+        "trans.shift_down_rpm": 4000,
+        "trans.shift_time": 0,
+        "trans.shift_latency": 0.5,
+        "trans.stall_rpm": 2580.7,
+        "trans.stall_torque_ratio": 1.8,
+        "trans.lockup_ratio": 0.85,
+        "trans.lockup_capacity": 2
+      }
+    },
+    "bolid-sim-lite": {
+      "version": "0.0.1",
+      "guesses_fitted": {
+        "car_height": 0.45097,
+        "car_turning_inertia": 1.0149,
+        "car_torque_low": 1.1337,
+        "car_torque_high": 0.79731,
+        "car_throttle_knee": 0.36883
+      },
+      "held_out": {
+        "longitudinal": {
+          "nrmse": 0.23437,
+          "rms_error": {
+            "vx": 0.413,
+            "ax": 0.689,
+            "pitch": 0.00353
+          }
+        },
+        "steady": {
+          "nrmse": 0.19001,
+          "rms_error": {
+            "yaw_rate": 0.0318,
+            "ay": 0.744,
+            "sideslip": 0.00668,
+            "roll": 0.00477,
+            "vx": 0.538
+          }
+        },
+        "transient": {
+          "nrmse": 0.15276,
+          "rms_error": {
+            "yaw_rate": 0.0292,
+            "ay": 0.713,
+            "sideslip": 0.00575,
+            "roll": 0.00361,
+            "pitch": 0.0035,
+            "vx": 0.478
+          }
+        }
+      },
+      "config": {
+        "wheels": 4,
+        "mass": 982,
+        "inertia": [198.86, 0, 0, 0, 1347.4, 0, 0, 0, 1418.3],
+        "drag": 0.26383,
+        "low_speed": 1,
+        "wheel.x": [1.33, 1.33, -1.07, -1.07],
+        "wheel.y": [0.69562, -0.65438, 0.69562, -0.65438],
+        "wheel.z": [-0.13425, -0.13425, -0.11197, -0.11197],
+        "wheel.radius": [0.31672, 0.31672, 0.339, 0.339],
+        "wheel.inertia": [0.90595, 0.90595, 1.0379, 1.0379],
+        "wheel.axle": [0, 0, 1, 1],
+        "wheel.toe": [0, 0, 0, 0],
+        "wheel.steer_gain": [0.5142, 0.5142, 0, 0],
+        "wheel.static_load": [2148.4, 2148.4, 2521.2, 2815.5],
+        "wheel.spring_rate": [8407.3, 8407.3, 19644, 21937],
+        "wheel.bump_travel": [0.11085, 0.11085, 0.11865, 0.11865],
+        "wheel.droop_travel": [0.12669, 0.12669, 0.1356, 0.1356],
+        "wheel.damping_bump": [2028.8, 2028.8, 3379.7, 3774.2],
+        "wheel.damping_rebound": [2678.3, 2678.3, 4461.7, 4982.5],
+        "wheel.max_brake_torque": [1356.8, 1356.8, 506.28, 565.38],
+        "wheel.roll_centre": [0.014007, 0.014007, 0.012641, 0.012641],
+        "wheel.anti_pitch": [0.11813, 0.11813, 0.20615, 0.20615],
+        "tyre.nominal_load": [2148.4, 2148.4, 2521.2, 2815.5],
+        "tyre.mu_x": [1.3967, 1.3967, 1.3967, 1.3967],
+        "tyre.mu_y": [1.2898, 1.2898, 1.701, 1.701],
+        "tyre.stiffness_x": [15.495, 15.495, 15.495, 15.495],
+        "tyre.stiffness_y": [14.159, 14.159, 21.694, 21.694],
+        "tyre.slip_peak_x": [0.34567, 0.34567, 0.34567, 0.34567],
+        "tyre.slip_peak_y": [0.20504, 0.20504, 0.20504, 0.20504],
+        "tyre.slide_x": [0.73919, 0.73919, 0.73919, 0.73919],
+        "tyre.slide_y": [0.77728, 0.77728, 0.77728, 0.77728],
+        "tyre.slide_slip_factor": [4, 4, 4, 4],
+        "tyre.load_sensitivity": [0.053178, 0.053178, 0.053178, 0.053178],
+        "tyre.stiffness_load_sensitivity": [0.41901, 0.41901, 0.41901, 0.41901],
+        "tyre.rolling_resistance": [0.0094378, 0.0094378, 0.0094378, 0.0094378],
+        "drive_share": [0, 0, 0.5, 0.5],
+        "anti_roll": [19563, 15711],
+        "axle_coupling": 71.355,
+        "centre_coupling": 0,
+        "chassis_half": [1.5167, 0.675, 0.19128],
+        "chassis_offset": [0, 0, 0.079306],
+        "engine.torque_points": 5,
+        "engine.torque_rpm": [1000, 3000, 5500, 7000, 7700],
+        "engine.torque_nm": [170.05, 283.42, 295, 231.22, 207.3],
+        "engine.torque_scale": 0.97506,
+        "engine.idle_rpm": 1000,
+        "engine.max_rpm": 7700,
+        "engine.inertia": 0.16241,
+        "engine.friction": 65.265,
+        "engine.friction_max_rpm": 25.142,
+        "trans.gears": 5,
+        "trans.ratio": [11.315, 8.5504, 6.4, 5.12, 4.1984],
+        "trans.reverse_ratio": 11.315,
+        "trans.shift_up_rpm": 7200,
+        "trans.shift_down_rpm": 4000,
+        "trans.shift_time": 0,
+        "trans.shift_latency": 0.5,
+        "trans.stall_rpm": 3544,
+        "trans.stall_torque_ratio": 2.0874,
+        "trans.lockup_ratio": 0.69961,
+        "trans.lockup_capacity": 2
+      }
+    }
+  }
+}

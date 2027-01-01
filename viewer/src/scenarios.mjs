@@ -21,6 +21,7 @@
 import { CARS } from './cars.mjs';
 import { manoeuvres } from './manoeuvres.mjs';
 import { add, between, cross, length, LEVEL, scale, turned } from './maths.mjs';
+import { trackCar } from './track-car.mjs';
 
 const G = 9.81;
 const DEGREES = 180 / Math.PI;
@@ -352,7 +353,7 @@ function freeBox(half, spin) {
   };
 }
 
-export const GROUPS = { Bodies: [logs, pi, tower, turntable, dome, cue, cannon, flip], Cars: CARS, 'Regression test': [manoeuvres] };
+export const GROUPS = { Bodies: [logs, pi, tower, turntable, dome, cue, cannon, flip], Cars: CARS, 'Regression test': [manoeuvres, trackCar] };
 export const SCENARIOS = Object.values(GROUPS).flat();
 
 // What a scenario's options are until someone changes them.

@@ -4,6 +4,7 @@
 import { WHEELS } from './describe.mjs';
 import { interp, meanInputs, rowAt } from './dataset.mjs';
 import { channelsFromSample, newSample, stateFromRow } from './kinematics.mjs';
+import { pedal } from './unknowns.mjs';
 
 /** Channels an engine is compared on. Wheel groups expand to the four wheels. */
 export const CHANNEL_GROUPS = {
@@ -91,6 +92,10 @@ export function replayWindow(car, desc, win, channels, { dt, compareEvery }) {
   const i0 = rowAt(run.state, win.t0);
   const tStart = run.state.col.t[i0];
   car.reset(stateFromRow(run.state.col, i0));
+  // A car whose driver shifts: an engine without gear() goes on by itself.
+  const { gear, clutch } = run.state.col;
+  const shift = desc.manual && car.gear ? (t) => { const i = rowAt(run.state, t); car.gear(gear[i], clutch[i] > 0.5); } : () => {};
+  shift(tStart);
   const s = newSample(desc.wheels.length);
   const ch = {};
   car.sample(s);
@@ -102,7 +107,8 @@ export function replayWindow(car, desc, win, channels, { dt, compareEvery }) {
   for (let k = 0; k < nSteps; k++) {
     const t = tStart + k * dt;
     meanInputs(run.inputs, t, t + dt, inp);
-    car.step(inp.steering, inp.throttle, inp.braking);
+    shift(t);
+    car.step(inp.steering, pedal(inp.throttle, desc.throttleKnee), inp.braking);
     car.sample(s);
     if ((k + 1) % compareEvery !== 0) { prev[0] = s.vel[0]; prev[1] = s.vel[1]; prev[2] = s.vel[2]; continue; }
     channelsFromSample(s, prev, dt, ch);

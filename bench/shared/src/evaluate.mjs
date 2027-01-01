@@ -3,6 +3,7 @@
 import { windowErrors } from './loss.mjs';
 import { summarise } from './metrics.mjs';
 import { replayWindow } from './replay.mjs';
+import { withUnknowns } from './unknowns.mjs';
 
 export class Evaluator {
   /**
@@ -18,13 +19,14 @@ export class Evaluator {
 
   /** Errors of the given windows. details: also the summaries (and the series, if asked). */
   async run(values, indices, { details = false, series = false } = {}) {
-    const car = await this.engine.createCar(this.desc, values, { dt: this.dt });
+    const desc = withUnknowns(this.desc, values);
+    const car = await this.engine.createCar(desc, values, { dt: this.dt });
     const out = [];
     try {
       for (const i of indices) {
         const w = this.windows[i];
         const win = { ...w, run: this.runs[w.runId] };
-        const rep = replayWindow(car, this.desc, win, w.channels, { dt: this.dt, compareEvery: this.compareEvery });
+        const rep = replayWindow(car, desc, win, w.channels, { dt: this.dt, compareEvery: this.compareEvery });
         const err = windowErrors(rep, this.scales[w.scenario], this.desc.minSpeed);
         const item = { index: i, loss: err.loss, n: err.n, finite: rep.finite };
         if (details) {

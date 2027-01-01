@@ -25,6 +25,11 @@ viewer/README.md and each crate's README.
 - **Reference vehicles.** Any vehicle model Project Chrono publishes may be
   used as a reference, including those named after real makes: they are
   reference data only and are not shipped in any game.
+- **The track car** (`bench/track/`) is a real car, from recordings Stanford
+  publishes under ODC-By 1.0. The owner agreed to commit its specs
+  (`bench/track/car.json`, and as fitted, `viewer/cars/track-car.json`), which
+  keep their `source` with the attribution. Its recordings, anything cut from
+  them and the fit's results are never committed. Do not name its make.
 - **Datasets are generated, never committed** (they are large and can be
   regenerated from the catalogue). `datasets/` is ignored.
 - **Conventions:** ISO 8855 axes (x forward, y left, z up), SI units,
@@ -73,10 +78,13 @@ viewer/README.md and each crate's README.
   again (`npm run baseline`) only when a change was meant to change how cars
   drive, with a human's consent (next rule), in the same commit, and say why.
   To do: take them from Chrono (docs/chrono-checkpoints.md).
+  `viewer/baselines/track-car/` holds the track car's, under the same rules;
+  fitting it again (`viewer/cars/track-car.json`) moves them, and is such a
+  change too.
 - **Changing the viewer's tests needs a human's consent.** This is mandatory.
   - It covers everything that decides whether they pass: `viewer/test/`, the
-    baselines, `.github/workflows/viewer.yml`, and the setup, published
-    answers, limits and step rates in `viewer/src/` and
+    baselines, `viewer/cars/`, `.github/workflows/viewer.yml`, and the setup,
+    published answers, limits and step rates in `viewer/src/` and
     `viewer/baseline.mjs`. Changing means editing, recording again,
     loosening, skipping or removing. Adding a test is free.
   - **Ask first.** Before changing one, tell the human which test, what it

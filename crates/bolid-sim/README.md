@@ -17,8 +17,9 @@ The world, the C interface and the car's inputs and readouts are
 bolid-sim-lite's (see its README): static planes, boxes and triangle
 meshes for tracks, loose boxes, spheres and cylinders, per-wheel surface grip and brake share set by the
 host, a clutch it can hold open, downforce at each axle, forces added by
-the host, how much bodies and statics bounce, and cars taken out of the
-world and put back.
+the host, how much bodies and statics bounce, cars taken out of the
+world and put back, and the last step's contacts read out (what met what,
+where, and with what impulse).
 
 ## Features
 

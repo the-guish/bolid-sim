@@ -13,7 +13,7 @@ use crate::collide::{collide, ContactPoint};
 use crate::math::{Quat, Vec3};
 use crate::mesh::TriMesh;
 use crate::shape::{raycast, Pose, RayHit, Shape};
-use crate::solver::{solve, Contact, SolverSettings};
+use crate::solver::{solve, Contact, Fixed, SolverSettings};
 
 /// A fixed collider: ground, walls, ramps.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -209,7 +209,7 @@ impl World {
             }
             let pose = b.shape_pose();
             let radius = shape.bounding_radius() + margin;
-            for s in &self.statics {
+            for (k, s) in self.statics.iter().enumerate() {
                 if let Shape::Plane { normal, offset } = s.shape {
                     if normal.dot(pose.pos) - offset > radius {
                         continue;
@@ -222,19 +222,21 @@ impl World {
                 let friction = (s.friction * b.friction).sqrt();
                 let restitution = s.restitution.max(b.restitution);
                 for p in &self.points {
-                    self.contacts
-                        .push(Contact::new(None, i, *p, friction, restitution));
+                    let mut c = Contact::new(None, i, *p, friction, restitution);
+                    c.fixed = Fixed::Static(k);
+                    self.contacts.push(c);
                 }
             }
             if let Shape::Box { half } = shape {
-                for m in &self.meshes {
+                for (k, m) in self.meshes.iter().enumerate() {
                     self.points.clear();
                     m.collide_box(half, &pose, margin, &mut self.near, &mut self.points);
                     let friction = (m.friction * b.friction).sqrt();
                     let restitution = m.restitution.max(b.restitution);
                     for p in &self.points {
-                        self.contacts
-                            .push(Contact::new(None, i, *p, friction, restitution));
+                        let mut c = Contact::new(None, i, *p, friction, restitution);
+                        c.fixed = Fixed::Mesh(k);
+                        self.contacts.push(c);
                     }
                 }
             }
@@ -261,6 +263,12 @@ impl World {
                 }
             }
         }
+    }
+
+    /// The contacts of the last step, in the order they were found. Their
+    /// points and depths are where things were before that step moved them.
+    pub fn contacts(&self) -> &[Contact] {
+        &self.contacts
     }
 
     /// Number of contacts found in the last step.

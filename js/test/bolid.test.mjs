@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import {
-  BODY, BODY_STATE, CAR_RESET, CAR_SAMPLE, POSE, WHEEL, WHEEL_SAMPLE,
+  BODY, BODY_STATE, CAR_RESET, CAR_SAMPLE, CONTACT, CONTACT_AT, CONTACT_KIND, POSE, WHEEL, WHEEL_SAMPLE,
   carResetLength, carSampleLength, loadEngine,
 } from '../bolid.mjs';
 
@@ -55,6 +55,7 @@ test("the sizes are the engines' own", () => {
     const size = (name) => Number(new RegExp(`pub const ${name}: usize = (\\d+);`).exec(ffi)[1]);
     assert.equal(size('BODY_STATE'), BODY_STATE, crate);
     assert.equal(size('WHEEL_SAMPLE'), WHEEL_SAMPLE, crate);
+    assert.equal(size('CONTACT'), CONTACT, crate);
   }
   assert.equal(carResetLength(4), 19);
   assert.equal(carSampleLength(4), 63);
@@ -398,6 +399,95 @@ each('a body taken out of the world stays where it is until it is put back', (en
   assert.equal(after(world, ball, state, 120)[BODY.position + 2], 3);
   world.setBodyEnabled(ball, true);
   assert.ok(after(world, ball, state, 120)[BODY.position + 2] < 2);
+  world.free();
+});
+
+// ---------- contacts ----------
+
+// The last step's contacts, each as an object by CONTACT_AT.
+function met(world, buffer) {
+  const n = world.contacts(buffer);
+  const v = buffer.values;
+  return Array.from({ length: n }, (_, i) => {
+    const c = Array.from(v.subarray(CONTACT * i, CONTACT * (i + 1)));
+    return {
+      body: c[CONTACT_AT.body], kind: c[CONTACT_AT.kind], other: c[CONTACT_AT.other],
+      point: c.slice(CONTACT_AT.point, CONTACT_AT.normal), normal: c.slice(CONTACT_AT.normal, CONTACT_AT.depth),
+      depth: c[CONTACT_AT.depth], impulse: c[CONTACT_AT.impulse],
+    };
+  });
+}
+
+each('the contacts say what met what, and with what impulse', (engine) => {
+  const world = engine.world();
+  const ground = world.addPlane(0, 0, 1, 0, 0.6, 1);
+  const table = world.addStaticBox(filled(engine, [5, 0, 0.5, ...LEVEL]), 0.5, 0.5, 0.5, 0.6, 1);
+  const mesh = world.addMesh([9, -1, 0.2, 11, -1, 0.2, 11, 1, 0.2, 9, 1, 0.2], [0, 1, 2, 0, 2, 3], 0.6, 0.1, 1);
+  const state = engine.buffer(BODY_STATE);
+  const put = (body, x, z) => {
+    state.values.set([x, 0, z, ...LEVEL, 0, 0, 0, 0, 0, 0]);
+    world.setBodyState(body, state);
+    return body;
+  };
+  const onGround = put(world.addBox(10, 0.5, 0.5, 0.5), 0, 0.5);
+  const onTable = put(world.addCylinder(4, 0.3, 0.1), 5, 1.1);
+  const onMesh = put(world.addBox(2, 0.2, 0.2, 0.2), 10, 0.4);
+  const ball = put(world.addBall(1, 0.3), 0, 1.3); // on the first box
+  const buffer = engine.buffer(64 * CONTACT);
+  assert.equal(world.contactCount(), 0, 'none before a step');
+  for (let i = 0; i < 480; i++) world.step(DT);
+  const all = met(world, buffer);
+  assert.equal(all.length, world.contactCount());
+  const pairs = [
+    [onGround, CONTACT_KIND.static, ground, 10],
+    [onTable, CONTACT_KIND.static, table, 4],
+    [onMesh, CONTACT_KIND.mesh, mesh, 2],
+    [ball, CONTACT_KIND.body, onGround, 1],
+  ];
+  for (const [body, kind, other, mass] of pairs) {
+    const points = all.filter((c) => c.body === body && c.kind === kind && c.other === other);
+    assert.ok(points.length > 0, `nothing between ${body} and ${kind}/${other}`);
+    for (const c of points) assert.ok(c.normal[2] > 0.999 && Math.abs(c.depth) < 0.01);
+    // the ground holds the ball's weight too, through the box
+    const carried = body === onGround ? mass + 1 : mass;
+    const impulse = points.reduce((sum, c) => sum + c.impulse, 0);
+    const expected = carried * 9.81 * DT;
+    assert.ok(Math.abs(impulse - expected) < 0.01 * expected, `${impulse} N s, not ${expected}`);
+  }
+  assert.equal(all.filter((c) => pairs.some(([b, k, o]) => c.body === b && c.kind === k && c.other === o)).length, all.length);
+  world.free();
+});
+
+each('the contacts are written as far as the buffer holds them whole', (engine) => {
+  const world = engine.world();
+  world.addPlane(0, 0, 1, 0, 0.6, 1);
+  const box = world.addBox(10, 0.5, 0.5, 0.5);
+  const state = filled(engine, [0, 0, 0.5, ...LEVEL, 0, 0, 0, 0, 0, 0]);
+  world.setBodyState(box, state);
+  world.step(DT);
+  assert.equal(world.contactCount(), 4);
+  const two = filled(engine, new Array(3 * CONTACT - 1).fill(-7));
+  assert.equal(world.contacts(two), 2);
+  assert.ok(Array.from(two.values.subarray(2 * CONTACT)).every((v) => v === -7), 'the rest is untouched');
+  assert.throws(() => world.contacts(engine.buffer(CONTACT - 1)), /a contact needs a buffer of 11 values, not 10/);
+  state.values[2] = 10;
+  world.setBodyState(box, state);
+  world.step(DT);
+  assert.equal(world.contactCount(), 0);
+  assert.equal(world.contacts(two), 0);
+  world.free();
+});
+
+each('reading contacts takes no memory', (engine) => {
+  const world = engine.world();
+  world.addPlane(0, 0, 1, 0, 0.6, 1);
+  const box = world.addBox(10, 0.5, 0.5, 0.5);
+  world.setBodyState(box, filled(engine, [0, 0, 0.5, ...LEVEL, 0, 0, 0, 0, 0, 0]));
+  const buffer = engine.buffer(16 * CONTACT);
+  world.step(DT);
+  const bytes = engine.exports.memory.buffer.byteLength;
+  for (let i = 0; i < 100000; i++) assert.ok(world.contacts(buffer) === world.contactCount());
+  assert.equal(engine.exports.memory.buffer.byteLength, bytes);
   world.free();
 });
 

@@ -12,6 +12,12 @@ pub enum Shape {
     Box {
         half: Vec3,
     },
+    /// A solid cylinder along its z axis: with no rotation it stands on its
+    /// end, like a can or a flat disc.
+    Cylinder {
+        radius: f64,
+        half_height: f64,
+    },
     /// The half-space `normal . p <= offset` (static colliders only; the
     /// pose is ignored).
     Plane {
@@ -26,6 +32,10 @@ impl Shape {
         match *self {
             Shape::Sphere { radius } => radius,
             Shape::Box { half } => half.length(),
+            Shape::Cylinder {
+                radius,
+                half_height,
+            } => (radius * radius + half_height * half_height).sqrt(),
             Shape::Plane { .. } => f64::INFINITY,
         }
     }
@@ -44,6 +54,14 @@ impl Shape {
                     k * (x * x + z * z),
                     k * (x * x + y * y),
                 ))
+            }
+            Shape::Cylinder {
+                radius,
+                half_height,
+            } => {
+                let r2 = radius * radius;
+                let over = mass * (0.25 * r2 + half_height * half_height / 3.0);
+                Mat3::diagonal(Vec3::new(over, over, 0.5 * mass * r2))
             }
             Shape::Plane { .. } => Mat3::ZERO,
         }
@@ -155,6 +173,50 @@ pub fn raycast(shape: &Shape, pose: &Pose, origin: Vec3, dir: Vec3, max_t: f64) 
                 0 => n.x = sign,
                 1 => n.y = sign,
                 _ => n.z = sign,
+            }
+            Some(RayHit {
+                t: t_enter,
+                point: origin + dir * t_enter,
+                normal: pose.rot.rotate(n),
+            })
+        }
+        Shape::Cylinder {
+            radius,
+            half_height,
+        } => {
+            let o = pose.to_local(origin);
+            let d = pose.rot.rotate_inv(dir);
+            // When the ray is between the planes of the ends, and when it is
+            // within the side's radius.
+            let (mut t_enter, mut t_exit) = (f64::NEG_INFINITY, f64::INFINITY);
+            let mut n = Vec3::ZERO;
+            if d.z.abs() > 1e-12 {
+                let s = -d.z.signum();
+                t_enter = (s * half_height - o.z) / d.z;
+                t_exit = (-s * half_height - o.z) / d.z;
+                n.z = s;
+            } else if o.z.abs() > half_height {
+                return None;
+            }
+            let a = d.x * d.x + d.y * d.y;
+            let b = o.x * d.x + o.y * d.y;
+            let c = o.x * o.x + o.y * o.y - radius * radius;
+            if a > 1e-24 {
+                let disc = b * b - a * c;
+                if disc < 0.0 {
+                    return None;
+                }
+                let t = (-b - disc.sqrt()) / a;
+                if t > t_enter {
+                    t_enter = t;
+                    n = Vec3::new(o.x + d.x * t, o.y + d.y * t, 0.0) / radius;
+                }
+                t_exit = t_exit.min((-b + disc.sqrt()) / a);
+            } else if c > 0.0 {
+                return None;
+            }
+            if t_enter > t_exit || t_enter < 0.0 || t_enter > max_t {
+                return None;
             }
             Some(RayHit {
                 t: t_enter,

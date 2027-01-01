@@ -323,6 +323,7 @@ impl TriMesh {
                             point: p + n * (0.5 * depth),
                             normal: n,
                             depth,
+                            spread: 0.0,
                         });
                     }
                 }
@@ -425,6 +426,7 @@ fn segment_in_box(p: Vec3, q: Vec3, half: Vec3, pose: &Pose, margin: f64) -> Opt
         point: pose.to_world(m),
         normal: pose.rot.rotate(local),
         depth,
+        spread: 0.0,
     })
 }
 

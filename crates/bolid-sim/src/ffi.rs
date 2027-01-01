@@ -129,6 +129,15 @@ pub unsafe extern "C" fn bolid_world_add_static_box(
     )
 }
 
+/// How much of a body's closing speed a static plane or box gives back (0.1
+/// until set; 1: all of it), by the index adding it returned. Where two
+/// things meet, the larger of their two values counts, and a closing speed
+/// under 1 m/s does not bounce.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_static_set_restitution(w: *mut World, index: u32, restitution: f64) {
+    (&mut (*w).statics)[index as usize].restitution = restitution;
+}
+
 /// Static triangle mesh (two-sided): `n_vertices` x y z values, `n_triangles`
 /// triples of vertex indices; returns the mesh index.
 #[no_mangle]
@@ -173,6 +182,23 @@ pub unsafe extern "C" fn bolid_world_add_body(
     (*w).add_body(Body::solid(shape, mass)) as u32
 }
 
+/// Dynamic solid cylinder along its own z axis, so it stands on its end
+/// until turned; returns the body index. Like a sphere, it passes through
+/// triangle meshes.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_world_add_cylinder(
+    w: *mut World,
+    mass: f64,
+    radius: f64,
+    half_height: f64,
+) -> u32 {
+    let shape = Shape::Cylinder {
+        radius,
+        half_height,
+    };
+    (*w).add_body(Body::solid(shape, mass)) as u32
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn bolid_body_get_state(w: *const World, body: u32, out: *mut f64) {
     let b = &(&(*w).bodies)[body as usize];
@@ -211,6 +237,22 @@ pub unsafe extern "C" fn bolid_body_add_force(
 #[no_mangle]
 pub unsafe extern "C" fn bolid_body_set_enabled(w: *mut World, body: u32, enabled: i32) {
     (&mut (*w).bodies)[body as usize].enabled = enabled != 0;
+}
+
+/// The same for a body, a car's included: how much of the closing speed it
+/// gives back (0.1 until set).
+#[no_mangle]
+pub unsafe extern "C" fn bolid_body_set_restitution(w: *mut World, body: u32, restitution: f64) {
+    (&mut (*w).bodies)[body as usize].restitution = restitution;
+}
+
+/// A body's friction against what it slides on and what slides on it (0.6
+/// until set; a car's body, its config's `body_friction`). Where two things
+/// meet, the square root of their two values multiplied counts, so with 0
+/// on either side nothing rubs.
+#[no_mangle]
+pub unsafe extern "C" fn bolid_body_set_friction(w: *mut World, body: u32, friction: f64) {
+    (&mut (*w).bodies)[body as usize].friction = friction;
 }
 
 fn write_body(b: &Body, o: &mut [f64]) {

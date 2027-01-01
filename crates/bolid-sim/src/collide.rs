@@ -6,6 +6,7 @@
 //! before the shapes touch, so the solver can stop them closing the gap
 //! (speculative contacts).
 
+use crate::convex::{self, Solid};
 use crate::math::Vec3;
 use crate::shape::{Pose, Shape};
 
@@ -14,6 +15,10 @@ pub struct ContactPoint {
     pub point: Vec3,
     pub normal: Vec3,
     pub depth: f64,
+    /// How far out around the point the load it stands for is carried (m, a
+    /// mean): what friction against turning on the spot acts on. 0 for a
+    /// bare point.
+    pub spread: f64,
 }
 
 /// Contacts between shape `a` at `pa` and shape `b` at `pb`.
@@ -42,6 +47,7 @@ pub fn collide(
                     point: pa.pos + n * (ra - 0.5 * depth),
                     normal: n,
                     depth,
+                    spread: 0.0,
                 });
             }
         }
@@ -53,6 +59,44 @@ pub fn collide(
             flip(&mut out[start..]);
         }
         (Shape::Box { half: ha }, Shape::Box { half: hb }) => box_box(ha, pa, hb, pb, margin, out),
+        (
+            Shape::Cylinder {
+                radius: r,
+                half_height: h,
+            },
+            Shape::Sphere { radius },
+        ) => cylinder_sphere(r, h, pa, pb.pos, radius, margin, out),
+        (
+            Shape::Box { half },
+            Shape::Cylinder {
+                radius: r,
+                half_height: h,
+            },
+        ) => convex::contacts(
+            &Solid::cuboid(half, pa),
+            &Solid::cylinder(r, h, pb),
+            margin,
+            out,
+        ),
+        (
+            Shape::Cylinder {
+                radius: ra,
+                half_height: ha,
+            },
+            Shape::Cylinder {
+                radius: rb,
+                half_height: hb,
+            },
+        ) => convex::contacts(
+            &Solid::cylinder(ra, ha, pa),
+            &Solid::cylinder(rb, hb, pb),
+            margin,
+            out,
+        ),
+        (Shape::Sphere { .. } | Shape::Cylinder { .. }, _) => {
+            collide(b, pb, a, pa, margin, out);
+            flip(&mut out[start..]);
+        }
     }
 }
 
@@ -72,6 +116,7 @@ fn plane_vs(n: Vec3, offset: f64, b: &Shape, pb: &Pose, margin: f64, out: &mut V
                     point: pb.pos - n * (radius - 0.5 * depth),
                     normal: n,
                     depth,
+                    spread: 0.0,
                 });
             }
         }
@@ -84,9 +129,17 @@ fn plane_vs(n: Vec3, offset: f64, b: &Shape, pb: &Pose, margin: f64, out: &mut V
                         point: v + n * (0.5 * depth),
                         normal: n,
                         depth,
+                        spread: 0.0,
                     });
                 }
             }
+        }
+        Shape::Cylinder {
+            radius,
+            half_height,
+        } => {
+            let cylinder = Solid::cylinder(radius, half_height, pb);
+            convex::plane_contacts(n, offset, &cylinder, margin, out);
         }
         Shape::Plane { .. } => {}
     }
@@ -149,6 +202,49 @@ fn box_sphere(
             point: pa.to_world(surface) + normal * (-0.5 * depth.min(0.0)),
             normal,
             depth,
+            spread: 0.0,
+        });
+    }
+}
+
+/// The sphere against the nearest point of the solid cylinder.
+fn cylinder_sphere(
+    r: f64,
+    half_height: f64,
+    pa: &Pose,
+    centre: Vec3,
+    radius: f64,
+    margin: f64,
+    out: &mut Vec<ContactPoint>,
+) {
+    let c = pa.to_local(centre);
+    let across = Vec3::new(c.x, c.y, 0.0);
+    let off_axis = across.length();
+    let side = if off_axis > 1e-9 {
+        across / off_axis
+    } else {
+        Vec3::X
+    };
+    let end = Vec3::new(0.0, 0.0, if c.z < 0.0 { -1.0 } else { 1.0 });
+    let q = side * off_axis.min(r) + Vec3::Z * c.z.clamp(-half_height, half_height);
+    let d = c - q;
+    let dist = d.length();
+    let (past_side, past_end) = (off_axis - r, c.z.abs() - half_height);
+    let (normal_local, depth, surface) = if dist > 1e-9 {
+        (d / dist, radius - dist, q)
+    } else if past_side > past_end {
+        // Centre inside the cylinder: out through the side or the nearer end.
+        (side, radius - past_side, c - side * past_side)
+    } else {
+        (end, radius - past_end, c - end * past_end)
+    };
+    if depth > -margin {
+        let normal = pa.rot.rotate(normal_local);
+        out.push(ContactPoint {
+            point: pa.to_world(surface) + normal * (-0.5 * depth),
+            normal,
+            depth,
+            spread: 0.0,
         });
     }
 }
@@ -223,6 +319,7 @@ fn box_box(ha: Vec3, pa: &Pose, hb: Vec3, pb: &Pose, margin: f64, out: &mut Vec<
             point: (ca + cb) * 0.5,
             normal: n,
             depth: overlap,
+            spread: 0.0,
         });
         return;
     }
@@ -281,6 +378,7 @@ fn box_box(ha: Vec3, pa: &Pose, hb: Vec3, pb: &Pose, margin: f64, out: &mut Vec<
                 point: *p + ref_n * (0.5 * depth),
                 normal: n,
                 depth,
+                spread: 0.0,
             });
         }
     }
@@ -306,7 +404,7 @@ fn clip(poly: &[Vec3], n: Vec3, offset: f64, out: &mut [Vec3; 8]) -> usize {
     count
 }
 
-fn closest_points_on_lines(p1: Vec3, d1: Vec3, p2: Vec3, d2: Vec3) -> (Vec3, Vec3) {
+pub(crate) fn closest_points_on_lines(p1: Vec3, d1: Vec3, p2: Vec3, d2: Vec3) -> (Vec3, Vec3) {
     let r = p1 - p2;
     let a = d1.dot(d1);
     let e = d2.dot(d2);

@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use bolid_sim::ffi::{
     bolid_body_set_friction, bolid_body_set_restitution, bolid_static_set_restitution,
-    bolid_world_add_cylinder,
+    bolid_world_add_cylinder, bolid_world_contact_count, bolid_world_contacts, CONTACT,
 };
 use bolid_sim::mesh::TriMesh;
 use bolid_sim::shape::Shape;
@@ -92,6 +92,18 @@ fn a_warm_world_steps_without_allocating() {
     assert!(w.bodies[first + 3].pos.z > 0.65, "the stack stands");
     let before = ALLOCATIONS.load(Ordering::Relaxed);
     drive(&mut w, 480);
+    assert_eq!(ALLOCATIONS.load(Ordering::Relaxed), before);
+    // nor does reading the contacts out
+    let n = unsafe { bolid_world_contact_count(&w) };
+    let mut out = vec![0.0; CONTACT * n as usize];
+    let before = ALLOCATIONS.load(Ordering::Relaxed);
+    for _ in 0..100 {
+        unsafe {
+            assert_eq!(bolid_world_contact_count(&w), n);
+            assert_eq!(bolid_world_contacts(&w, out.as_mut_ptr(), n), n);
+        }
+    }
+    assert!(n > 20);
     assert_eq!(ALLOCATIONS.load(Ordering::Relaxed), before);
     // nor does setting what a body or a static gives back
     unsafe {

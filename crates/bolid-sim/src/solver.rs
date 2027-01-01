@@ -4,11 +4,20 @@ use crate::body::Body;
 use crate::collide::ContactPoint;
 use crate::math::Vec3;
 
+/// What a body met that does not move, by its index in the world.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fixed {
+    Static(usize),
+    Mesh(usize),
+}
+
 /// A contact between body `b` and either body `a` or the static world (`a = None`).
 #[derive(Clone, Copy, Debug)]
 pub struct Contact {
     pub a: Option<usize>,
     pub b: usize,
+    /// What `b` met when `a` is `None`.
+    pub fixed: Fixed,
     pub point: ContactPoint,
     pub friction: f64,
     pub restitution: f64,
@@ -39,6 +48,7 @@ impl Contact {
         Contact {
             a,
             b,
+            fixed: Fixed::Static(0),
             point,
             friction,
             restitution,
@@ -56,6 +66,11 @@ impl Contact {
             mass_turn: 0.0,
             j_turn: 0.0,
         }
+    }
+
+    /// The impulse along the normal that solving applied, N s.
+    pub fn impulse(&self) -> f64 {
+        self.jn
     }
 }
 

@@ -62,9 +62,12 @@ viewer/README.md and each crate's README.
   (`js/test` holds it to every function the engines export), and keep a
   step, a readout and a setter free of allocation in it too.
 - **The viewer** has no dependencies and is never shipped with an engine.
-  Every problem in it names the published source of its answer, and what
-  the engines get wrong is written in its README, not hidden by a loose
-  limit.
+  Every problem in it names the published source of its answer. What the
+  engines get wrong is never hidden by a loose limit: it is listed in its
+  README, "Known issues, to solve", with a test in
+  `viewer/test/known-issues.mjs` that fails until it is solved. Those are
+  meant to be red (`npm run known-issues`, and the check "Known issues to
+  solve"); `npm test` and the check "Nothing broke" must be green.
 - **Car baselines** (`viewer/baselines/`) are each engine's own past driving,
   committed as a regression test, not a dataset or a reference. Record them
   again (`npm run baseline`) only when a change was meant to change how cars

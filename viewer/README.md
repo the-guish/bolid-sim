@@ -1,7 +1,7 @@
 # viewer: textbook problems, drawn
 
-Thirteen mechanics problems with a published answer, eight of bodies and
-five of cars, run by bolid-sim or
+Fourteen mechanics problems with a published answer, eight of bodies and six
+of cars, run by bolid-sim or
 bolid-sim-lite in a browser. Each shows the answer, what the engine gets,
 and a link to the source.
 
@@ -41,15 +41,50 @@ What both engines do at 240 steps a second:
 | `cannon`, a small ball on a big one | leaves at 2.64 times its landing speed | right with 5 cm between them; **1.0** with 1 mm |
 | `flip`, the flipping box | Euler's equations | right for 5 s; **lost** by 20 s (right from 1000 steps a second) |
 | `stop`, emergency stop | v²/(2μg) | right, within 0.3 % |
+| `brakes`, steady braking | brake force / (mass + the wheels' own I/r²) | **3 % weak** |
 | `transfer`, weight on the front wheels | mass × deceleration × height / wheelbase moves forward | right, within 1 % |
 | `circle`, slow turn | front wheels on a circle of wheelbase / sin(angle) | right, within 0.2 % |
 | `critical`, too fast to go straight | unstable above V² = 2k(a + b)²/(M(a − b)) | right 5 % either side of it |
 | `tip`, tipping over | inner wheels lift at half the track over the height, in g | 3 % sooner; a car on springs goes a little sooner |
 
-Piles of blocks slide, though they should not move at all. The viewer
-counts a tower as fallen once its top block is 10 cm from where it was put,
-which is long before it comes down. At 240 steps a second, over the 320 s
-it runs:
+What is wrong is listed under [Known issues](#known-issues-to-solve).
+
+The cars are plain ones whose tyres do what the formulas take for granted
+(`src/cars.mjs`). They say whether the engines solve their own model, not
+whether a car behaves like a real one: that is what the bench is for, against
+Chrono's cars.
+
+## Known issues, to solve
+
+What the engines are known to get wrong. Each has tests that fail until it
+is solved, on purpose, in `test/known-issues.mjs`:
+
+```bash
+cd viewer && npm run known-issues
+```
+
+They are kept out of `npm test`, so that a failure there is always new. On
+GitHub they are the check **Known issues to solve**, which is red until the
+last of them is solved; **Nothing broke** is the one that must be green.
+Both engines have all five, by the same amounts.
+
+| Issue | Should be | Is, at 240 steps a second | Smaller steps |
+|---|---|---|---|
+| **Piles of blocks slide** | stay put | see below | slower, never still |
+| **Collisions close together are lost** | 314 collisions; 2.64 times the landing speed | 58; 1.00 | 314 from 1000; the 1 mm gap needs about 20 000 |
+| **Long tumbling drifts** | as Euler's equations | 141° off after 20 s (right for 5 s) | right from 1000 |
+| **Brakes are weak**, short of locking | 6.30 m/s² | 6.11 (and 5.59 at 60) | 6.29 at 2000 |
+| **A stopped car creeps** | stand still | stands still; at 60 steps a second, 6 cm/s with the brakes full on | |
+
+None of them has been looked into: what they share is that smaller steps
+help, which points at the step and the contact solver rather than at a wrong
+formula. A solved case becomes a normal test.
+
+### Piles of blocks
+
+The viewer counts a tower as fallen once its top block is 10 cm from where it
+was put, which is long before it comes down. At 240 steps a second, over the
+320 s it runs:
 
 | Blocks | Overhang, of the limit | Counted as fallen | Comes down |
 |---:|---|---:|---:|
@@ -64,18 +99,6 @@ it runs:
 
 Smaller steps slow the sliding. At 2000 a second the top block moves 6 to
 69 mm in 40 s, and at 97 % the towers still come down, within 3 s.
-
-The cars are plain ones whose tyres do what the formulas take for granted
-(`src/cars.mjs`). They say whether the engines solve their own model, not
-whether a car behaves like a real one: that is what the bench is for, against
-Chrono's cars. Two things they get wrong at larger steps:
-
-- **Brakes are weak.** Short of locking the wheels, a car slows by 2 % less
-  than its brake torque gives at 240 steps a second, 4 % at 120 and 8 % at
-  60. At 4000 it is right. `transfer` does not show it: it takes the
-  deceleration as the engine has it.
-- **A stopped car creeps at 60 steps a second**, at 6 cm/s in `stop` on the
-  dry road with the brakes full on. At 120 it stands still.
 
 ## The regression test for cars
 
@@ -105,12 +128,14 @@ It says how far each manoeuvre moved. Commit the files with the change.
 
 ## The files
 
-- `src/scenarios.mjs`, `src/cars.mjs`: the problems. Each puts its bodies on a stage and
-  measures them. No drawing, so the tests run them in Node.
+- `src/scenarios.mjs`, `src/cars.mjs`: the problems. Each puts its bodies
+  on a stage and measures them. No drawing, so the tests run them in Node.
 - `src/manoeuvres.mjs`, `baseline.mjs`, `baselines/`: the regression test for
   cars, what records it, and what it is held to.
 - `src/stage.mjs`: a world, through `../js/bolid.mjs`, and what stands in it.
 - `src/draw.mjs`, `src/main.mjs`, `index.html`: the page.
+- `test/known-issues.mjs`, `test/github-summary.mjs`: the tests that fail until
+  an issue is solved, and what writes the tables GitHub shows.
 - `serve.mjs`: serves the page, the baselines and the two `.wasm` files,
   nothing else.
 - `Dockerfile`, `compose.yaml`: the same in a container, for
@@ -118,7 +143,7 @@ It says how far each manoeuvre moved. Commit the files with the change.
 
 To add a problem, add it to `GROUPS`, or to `CARS` if it is a car's, with the
 link its answer comes from, and a line to the tests for each thing the
-engines get right. What they get wrong is written down above.
+engines get right. What they get wrong goes in the known issues, with a test.
 
 ## Tests
 
@@ -126,5 +151,6 @@ engines get right. What they get wrong is written down above.
 cd viewer && npm test
 ```
 
-GitHub runs them on every pull request, and on `main` and the release
-branches (`.github/workflows/viewer.yml`).
+GitHub runs them, and the known issues, on every pull request and on `main`
+and the release branches (`.github/workflows/viewer.yml`). Each check writes a
+table of its results on the run's page.

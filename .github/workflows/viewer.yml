@@ -1,6 +1,11 @@
 # The viewer's tests: the textbook problems and the cars' regression test, on
 # both engines. They build the engines first, so an engine change that makes
 # cars drive differently, or breaks a problem, fails here.
+#
+# Two checks, so that what broke now is told apart from what was wrong before:
+#   Nothing broke          what the engines get right; red is new
+#   Known issues to solve  what they get wrong; red until it is solved
+# Each writes a table on the run's page (viewer/test/github-summary.mjs).
 name: viewer
 
 on:
@@ -17,8 +22,18 @@ concurrency:
 
 jobs:
   test:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Nothing broke
+            files: test/*.test.mjs
+          - name: Known issues to solve
+            files: test/known-issues.mjs
+            known: "1"
     steps:
       - uses: actions/checkout@v6
         with:
@@ -26,6 +41,16 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: rustup target add wasm32-unknown-unknown
-      - run: npm test
+      - name: Build both engines
+        run: rustup target add wasm32-unknown-unknown && npm run build
         working-directory: viewer
+      - name: ${{ matrix.name }}
+        run: >
+          node --test
+          --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=./test/github-summary.mjs --test-reporter-destination="$GITHUB_STEP_SUMMARY"
+          "$FILES"
+        working-directory: viewer
+        env:
+          FILES: ${{ matrix.files }}
+          KNOWN_ISSUES: ${{ matrix.known }}

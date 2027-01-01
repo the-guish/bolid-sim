@@ -69,7 +69,7 @@ const stop = {
       lines: [[[expected, -2.5, 0], [expected, 2.5, 0]]],
       reading() {
         const stopped = Math.abs(car.v[0]) < 0.05;
-        return { what: 'Stops in', expected: `${expected.toFixed(1)} m`, got: `${car.p[0].toFixed(1)} m`, ok: stopped ? near(car.p[0], expected, 0.03) : stage.time < 7.9 ? null : false };
+        return { what: 'Stops in', expected: `${expected.toFixed(1)} m`, got: `${car.p[0].toFixed(1)} m${stopped ? '' : `, moving at ${Math.abs(car.v[0]).toFixed(2)} m/s`}`, ok: stopped ? near(car.p[0], expected, 0.03) : stage.time < 7.9 ? null : false };
       },
     };
   },
@@ -212,4 +212,32 @@ const tip = {
   },
 };
 
-export const CARS = [stop, transfer, circle, critical, tip];
+const brakes = {
+  id: 'brakes',
+  title: 'Steady braking',
+  text: 'Short of locking its wheels, a car slows by its brakes’ pull at the road over its mass, with each wheel’s own turning counted as I/r² more. Smaller steps bring the engines closer to it.',
+  source: { name: 'Rolling motion, OpenStax University Physics 11.1', url: 'https://openstax.org/books/university-physics-volume-1/pages/11-1-rolling-motion' },
+  options: {},
+  view: { yaw: -65, pitch: 14, centre: [0, 0, 0.7], width: 11 },
+  seconds: 3,
+  build(stage) {
+    const [torque, inertia] = [780, 1.2]; // on and of each wheel, N m and kg m²
+    road(stage);
+    const car = plainCar(stage, { speed: 30, wheel: { max_brake_torque: torque, inertia } });
+    stage.drive(car, 0, 1);
+    const expected = (4 * torque) / RADIUS / (MASS + (4 * inertia) / RADIUS ** 2);
+    let from = null; // once the car has settled on its springs
+    return {
+      car,
+      after() {
+        if (stage.time >= 1) from ??= { time: stage.time, speed: car.v[0] };
+      },
+      reading() {
+        const got = from && stage.time > from.time ? (from.speed - car.v[0]) / (stage.time - from.time) : null;
+        return { what: 'Slows by', expected: `${expected.toFixed(2)} m/s²`, got: got === null ? '…' : `${got.toFixed(2)} m/s²`, ok: stage.time < 2 ? null : near(got, expected, 0.01) };
+      },
+    };
+  },
+};
+
+export const CARS = [stop, brakes, transfer, circle, critical, tip];

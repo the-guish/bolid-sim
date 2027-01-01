@@ -4,9 +4,10 @@ bolid-sim is a standalone car physics engine project under the MIT licence.
 Version 0.0.1 has `refgen/`, the reference dataset generator (Python,
 PyChrono), `bench/`, which fits engines to its datasets and scores them
 (Node), `crates/` (Rust): `bolid-sim`, the engine, and
-`bolid-sim-lite`, a small one, and `js/`, both engines from JavaScript.
-See README.md, docs/datasets.md, bench/README.md, js/README.md and each
-crate's README.
+`bolid-sim-lite`, a small one, `js/`, both engines from JavaScript, and
+`viewer/`, textbook problems drawn in a browser.
+See README.md, docs/datasets.md, bench/README.md, js/README.md,
+viewer/README.md and each crate's README.
 
 - **Standalone.** bolid-sim does not depend on, import from or name any
   particular game or app that may use it.
@@ -60,10 +61,43 @@ crate's README.
   two adapters go through it. Change it in the same commit as `ffi.rs`
   (`js/test` holds it to every function the engines export), and keep a
   step, a readout and a setter free of allocation in it too.
+- **The viewer** has no dependencies and is never shipped with an engine.
+  Every problem in it names the published source of its answer. What the
+  engines get wrong is never hidden by a loose limit: it is listed in its
+  README, "Known issues, to solve", with a test in
+  `viewer/test/known-issues.mjs` that fails until it is solved. Those are
+  meant to be red (`npm run known-issues`, and the check "Known issues to
+  solve"); `npm test` and the check "Nothing broke" must be green.
+- **Car baselines** (`viewer/baselines/`) are each engine's own past driving,
+  committed as a regression test, not a dataset or a reference. Record them
+  again (`npm run baseline`) only when a change was meant to change how cars
+  drive, with a human's consent (next rule), in the same commit, and say why.
+  To do: take them from Chrono (docs/chrono-checkpoints.md).
+- **Changing the viewer's tests needs a human's consent.** This is mandatory.
+  - It covers everything that decides whether they pass: `viewer/test/`, the
+    baselines, `.github/workflows/viewer.yml`, and the setup, published
+    answers, limits and step rates in `viewer/src/` and
+    `viewer/baseline.mjs`. Changing means editing, recording again,
+    loosening, skipping or removing. Adding a test is free.
+  - **Ask first.** Before changing one, tell the human which test, what it
+    checks now, what it would check, and why, and wait for a clear yes to
+    that change. A general request ("fix the tests", "make CI pass") is not
+    one. Without it, leave the test failing and say so.
+  - **Show it in the pull request.** Its description starts, before anything
+    else, with this warning, one line for each test changed:
+
+    ```markdown
+    > [!WARNING]
+    > **This pull request changes tests** (agreed with a human)
+    > - `<test>`: <what it checked> → <what it checks now>, because <why>
+    ```
+
+    Keep the list true as the pull request changes. A baseline recorded again
+    is one line for each engine and manoeuvre that moved, and by how much, as
+    `npm run baseline` prints it.
 - **Checks before committing:** `cd refgen && python -m pytest -q` in the
   `bolid-refgen` conda environment (refgen/environment.yml), so the Chrono
   tests run instead of being skipped; `cargo fmt --check`, `cargo clippy
   --all-targets` with no warnings and `cargo test` at the repository root;
-  and `cd bench && npm test` and `cd js && npm test` (which build the
-  crates' WebAssembly first; they need the `wasm32-unknown-unknown` Rust
-  target).
+  and `npm test` in `bench`, `js` and `viewer` (which build the crates'
+  WebAssembly first; they need the `wasm32-unknown-unknown` Rust target).

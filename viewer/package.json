@@ -1,0 +1,22 @@
+{
+  "name": "bolid-viewer",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Textbook mechanics problems run by bolid-sim and bolid-sim-lite, drawn in a browser next to the published answer",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "npm --prefix ../js run build",
+    "prestart": "npm run build",
+    "start": "node serve.mjs",
+    "prebaseline": "npm run build",
+    "baseline": "node baseline.mjs",
+    "preknown-issues": "npm run build",
+    "known-issues": "node --test --test-reporter=spec test/known-issues.mjs",
+    "pretest": "npm run build",
+    "test": "node --test --test-reporter=dot \"test/*.test.mjs\""
+  }
+}

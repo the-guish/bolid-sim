@@ -23,6 +23,8 @@ Version 0.0.1 holds the groundwork:
 - **js**, both engines from JavaScript: their C interface as a world with
   methods, in one file with no dependencies that a game ships next to the
   `.wasm` file. See [js/README.md](js/README.md).
+- **viewer**, a page that runs textbook mechanics problems on either engine
+  next to their published answers. See [viewer/README.md](viewer/README.md).
 
 ## refgen
 
@@ -117,6 +119,15 @@ cd js && npm test
 
 To embed an engine, a game ships its `.wasm` file and `js/bolid.mjs`:
 [js/README.md](js/README.md).
+
+## viewer
+
+```bash
+scripts/viewer.sh
+```
+
+It needs only Docker. Without it, with Node and Rust:
+[viewer/README.md](viewer/README.md).
 
 ## Licence
 

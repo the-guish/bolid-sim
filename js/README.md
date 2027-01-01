@@ -66,12 +66,16 @@ point (3). A buffer shorter than a call needs is refused.
 | | Methods |
 |---|---|
 | The world | `step(dt)`, `setGravity(x, y, z)`, `free()` |
-| What never moves | `addPlane(nx, ny, nz, offset, friction, grip)`, `addStaticBox(pose, hx, hy, hz, friction, grip)`, `addMesh(vertices, triangles, friction, restitution, grip)` |
-| Bodies | `addBox(mass, hx, hy, hz)`, `addBall(mass, radius)`, `bodyState(body, buffer)`, `setBodyState(body, buffer)`, `addForce(body, fx, fy, fz, px, py, pz)`, `setBodyEnabled(body, enabled)` |
+| What never moves | `addPlane(nx, ny, nz, offset, friction, grip)`, `addStaticBox(pose, hx, hy, hz, friction, grip)`, `addMesh(vertices, triangles, friction, restitution, grip)`, `setStaticRestitution(index, restitution)` |
+| Bodies | `addBox(mass, hx, hy, hz)`, `addBall(mass, radius)`, `bodyState(body, buffer)`, `setBodyState(body, buffer)`, `addForce(body, fx, fy, fz, px, py, pz)`, `setBodyEnabled(body, enabled)`, `setBodyRestitution(body, restitution)` |
 | Cars | `addCar(entries, pose)`, `carBody(car)`, `wheelCount(car)`, `setInputs(car, steering, throttle, braking)`, `setGear(car, gear, automatic)`, `setDeclutched(car, open)`, `resetCar(car, buffer)`, `sampleCar(car, buffer)`, `setWheelGrip(car, wheel, grip)`, `setWheelBrake(car, wheel, share)` |
 
 `friction` is for bodies sliding on a surface; `grip` multiplies the tyres'
-own grip on it. A car's config is a list of `[name, index, value]` entries
+own grip on it. `restitution` is how much of the closing speed comes back
+when two things meet, from 0 to 1: the larger of their two values counts,
+and under 1 m/s nothing bounces. A plane, a static box and a body have 0.1
+until set (a car's body, its config's `body_restitution`); `index` is what
+`addPlane` or `addStaticBox` returned. A car's config is a list of `[name, index, value]` entries
 (`crates/*/src/config.rs`: `mass`, `wheel.spring_rate` with the wheel as
 index, and in bolid-sim `feature.<name>`...); an unknown name or a bad
 index is refused.

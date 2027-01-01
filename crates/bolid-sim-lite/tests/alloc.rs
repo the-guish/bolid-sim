@@ -2,6 +2,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use bolid_sim_lite::ffi::{bolid_body_set_restitution, bolid_static_set_restitution};
 use bolid_sim_lite::mesh::TriMesh;
 use bolid_sim_lite::shape::Shape;
 use bolid_sim_lite::{Body, CarConfig, Inputs, Quat, StaticCollider, Vec3, World};
@@ -68,4 +69,14 @@ fn a_warm_world_steps_without_allocating() {
     let before = ALLOCATIONS.load(Ordering::Relaxed);
     drive(&mut w, 480);
     assert_eq!(ALLOCATIONS.load(Ordering::Relaxed), before);
+    // nor does setting what a body or a static gives back
+    unsafe {
+        bolid_body_set_restitution(&mut w, 2, 0.8);
+        bolid_static_set_restitution(&mut w, 0, 0.8);
+    }
+    assert_eq!(ALLOCATIONS.load(Ordering::Relaxed), before);
+    assert_eq!(
+        (w.bodies[2].restitution, w.statics[0].restitution),
+        (0.8, 0.8)
+    );
 }

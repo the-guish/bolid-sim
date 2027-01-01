@@ -92,9 +92,12 @@ for the wheel, gear or curve point; see `src/config.rs`),
 (for the next step), sets each wheel's surface grip with
 `bolid_car_set_wheel_grip`, eases each wheel's brake with
 `bolid_car_set_wheel_brake` (an anti-lock system), holds the clutch open
-with `bolid_car_set_declutched` (a driver at rest off the throttle), and
+with `bolid_car_set_declutched` (a driver at rest off the throttle),
 takes a car out of the world and back with
-`bolid_body_set_enabled`. `bench/engines/bolid-sim-lite/` is a complete
+`bolid_body_set_enabled`, and sets how much of a closing speed a body or a
+static plane or box gives back with `bolid_body_set_restitution` and
+`bolid_static_set_restitution` (0.1 until set; a mesh is given its own when
+added). `bench/engines/bolid-sim-lite/` is a complete
 example.
 
 Axes are ISO 8855 (x forward, y left, z up), units SI, steering in

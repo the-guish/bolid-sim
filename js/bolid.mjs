@@ -180,6 +180,14 @@ class World {
     return this.x.bolid_world_add_static_box(this.ptr, at(pose, POSE, 'a pose'), hx, hy, hz, friction, grip);
   }
 
+  // How much of a body's speed into a plane or a static box comes back (0.1
+  // until set; 1: all of it), by the index adding it returned; a mesh is
+  // given its own when added. Where two things meet, the larger of their two
+  // values counts, and a closing speed under 1 m/s does not bounce.
+  setStaticRestitution(index, restitution) {
+    this.x.bolid_static_set_restitution(this.ptr, index, restitution);
+  }
+
   // Triangles, solid from both sides, for a track: its ground, banking,
   // walls, ramps and bridges. Wheels ride them and boxes hit them; a ball
   // goes through. vertices: x y z of each; triangles: three vertex indices
@@ -231,6 +239,12 @@ class World {
     this.x.bolid_body_set_enabled(this.ptr, body, enabled ? 1 : 0);
   }
 
+  // The same for a body: how much of the speed between it and what it meets
+  // comes back (0.1 until set).
+  setBodyRestitution(body, restitution) {
+    this.x.bolid_body_set_restitution(this.ptr, body, restitution);
+  }
+
   // ---------- cars ----------
 
   // A car from a config's [name, index, value] entries (crates/*/src/config.rs:
@@ -245,7 +259,8 @@ class World {
     return car;
   }
 
-  // The car's body, for bodyState, addForce and setBodyEnabled.
+  // The car's body, for bodyState, addForce, setBodyEnabled and
+  // setBodyRestitution.
   carBody(car) {
     return this.x.bolid_car_body(this.ptr, car);
   }

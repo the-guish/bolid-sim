@@ -1,0 +1,54 @@
+# The engines' own tests, a check for each suite:
+#   Rust tests        both crates: cars, bodies, collisions, water and boats
+#   JavaScript tests  js/bolid.mjs on both engines, as a game uses them
+# The viewer's are in viewer.yml.
+name: engines
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engines-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # Each step runs even when one before it failed, to show all that did.
+      - name: bolid-sim
+        run: cargo test --locked -p bolid-sim
+      - name: bolid-sim-lite
+        if: ${{ !cancelled() }}
+        run: cargo test --locked -p bolid-sim-lite
+      - name: Formatting
+        if: ${{ !cancelled() }}
+        run: cargo fmt --check
+
+  javascript:
+    name: JavaScript tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Build both engines
+        run: rustup target add wasm32-unknown-unknown && npm run build
+        working-directory: js
+      - name: Test
+        run: node --test --test-reporter=spec "test/*.test.mjs"
+        working-directory: js

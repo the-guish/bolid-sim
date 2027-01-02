@@ -113,3 +113,6 @@ viewer/README.md and each crate's README.
   --all-targets` with no warnings and `cargo test` at the repository root;
   and `npm test` in `bench`, `js` and `viewer` (which build the crates'
   WebAssembly first; they need the `wasm32-unknown-unknown` Rust target).
+  On GitHub, "Rust tests" and "JavaScript tests" (`.github/workflows/engines.yml`)
+  and the viewer's checks run on every pull request; `bench` and `refgen` only
+  run where you do.
